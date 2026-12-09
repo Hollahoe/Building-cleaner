@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import forms
-from .config import Settings, load_settings
+from .config import DATABASE_URL_MISSING, Settings, load_settings
 from .db import LEAD_STATUSES, PARTNER_STATUSES, Repo
 from .security import (
     CSRF_COOKIE,
@@ -29,16 +30,51 @@ from .security import (
 BASE_DIR = Path(__file__).resolve().parent
 
 
+class StorageUnavailable(RuntimeError):
+    """저장소(DB)를 쓸 수 없을 때. 500 대신 이유를 적은 안내 화면을 보여 줍니다."""
+
+
+# DB가 죽었을 때 나는 오류들. 이 오류만 안내 화면으로 바꾸고, 나머지는 그대로 둡니다.
+_DB_ERRORS: tuple[type[BaseException], ...] = (sqlite3.Error,)
+try:  # psycopg는 Postgres를 쓸 때만 필요합니다.
+    import psycopg  # type: ignore[import-not-found]
+except Exception:  # noqa: BLE001 - 설치돼 있지 않아도 SQLite로 돌 수 있습니다.
+    pass
+else:
+    _DB_ERRORS = (*_DB_ERRORS, psycopg.Error)
+
+
 def won(value: int | None) -> str:
     return "-" if value is None else f"{value:,}원"
 
 
+def describe_storage_error(exc: BaseException) -> str:
+    """화면에 보여 줄, 사람이 읽을 수 있는 실패 이유."""
+    if isinstance(exc, RuntimeError) and "DATABASE_URL" in str(exc):
+        return DATABASE_URL_MISSING
+    if isinstance(exc, StorageUnavailable):
+        return str(exc)
+    return (
+        f"데이터베이스에 연결하지 못했습니다({type(exc).__name__}). "
+        "연결 주소·비밀번호와 Supabase 프로젝트 상태를 확인하세요."
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
-    repo = Repo(settings.database_path, settings.database_url)
+    # 저장소를 못 만들더라도 앱은 뜹니다. DB를 쓰지 않는 화면(첫 화면·개인정보·이용 안내·
+    # /healthz·정적 파일)은 그대로 보이고, 저장이 필요한 화면만 안내문으로 바꿉니다.
+    storage_error = settings.storage_error
+    repo: Repo | None = None
+    if not storage_error:
+        try:
+            repo = Repo(settings.database_path, settings.database_url)
+        except Exception as exc:  # noqa: BLE001 - 어떤 오류든 500 대신 이유를 보여 줍니다.
+            storage_error = describe_storage_error(exc)
     app = FastAPI(title=settings.brand_name, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.repo = repo
+    app.state.storage_error = storage_error
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -78,6 +114,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ctx.update(context or {})
         return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
+    def store() -> Repo:
+        """저장소를 쓰는 화면에서 부릅니다. 없으면 안내 화면(503)으로 넘깁니다."""
+        if repo is None:
+            raise StorageUnavailable(storage_error)
+        return repo
+
+    def unavailable(request: Request, reason: str, status_code: int = 503) -> HTMLResponse:
+        return render(request, "unavailable.html", {"reason": reason}, status_code=status_code)
+
+    @app.exception_handler(StorageUnavailable)
+    async def storage_unavailable(request: Request, exc: StorageUnavailable):
+        return unavailable(request, str(exc))
+
+    @app.middleware("http")
+    async def storage_guard(request: Request, call_next):
+        """앱이 뜬 뒤에 DB가 죽어도 500 대신 안내 화면을 보여 줍니다."""
+        try:
+            return await call_next(request)
+        except _DB_ERRORS as exc:
+            return unavailable(request, describe_storage_error(exc))
+
     # ------------------------------------------------------------------ 공개 페이지
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
@@ -100,7 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return render(request, "partners.html", {
                 "values": data, "errors": errors, "bulk_choices": forms.BULK_DISCOUNT_CHOICES,
             }, status_code=400)
-        repo.add_partner(data)
+        store().add_partner(data)
         return RedirectResponse("/thanks?kind=partner", status_code=303)
 
     @app.get("/diagnosis", response_class=HTMLResponse)
@@ -121,7 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "values": data, "errors": errors, "concerns": forms.CONCERNS,
                 "selected": form.getlist("concerns"),
             }, status_code=400)
-        repo.add_lead(data)
+        store().add_lead(data)
         return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
 
     @app.get("/thanks", response_class=HTMLResponse)
@@ -138,6 +195,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz", response_class=PlainTextResponse)
     def healthz():
+        # 화면은 떠 있어도 저장소가 죽었으면 '정상'이라고 답하지 않습니다.
+        if storage_error:
+            return PlainTextResponse(f"fail: {storage_error}", status_code=503)
         return "ok"
 
     # ------------------------------------------------------------------ 관리자
@@ -149,7 +209,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/admin", response_class=HTMLResponse, dependencies=admin)
     def admin_home(request: Request):
         return render(request, "admin/home.html", {
-            "lead_counts": repo.lead_status_counts(), "partner_count": len(repo.list_partners()),
+            "lead_counts": store().lead_status_counts(), "partner_count": len(store().list_partners()),
         })
 
     async def _status_update(request: Request, table: str, row_id: int,
@@ -157,13 +217,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         form = await request.form()
         check_csrf(request, form)
         status, memo, errors = forms.validate_status_update(form, statuses)
-        if errors or not repo.update_status(table, row_id, status, memo):
+        if errors or not store().update_status(table, row_id, status, memo):
             raise HTTPException(400, "저장하지 못했습니다. 입력값을 확인해 주세요.")
 
     @app.get("/admin/leads", response_class=HTMLResponse, dependencies=admin)
     def admin_leads(request: Request):
         return render(request, "admin/leads.html", {
-            "leads": repo.list_leads(), "statuses": LEAD_STATUSES,
+            "leads": store().list_leads(), "statuses": LEAD_STATUSES,
         })
 
     @app.post("/admin/leads/{lead_id}", dependencies=admin)
@@ -174,7 +234,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/admin/partners", response_class=HTMLResponse, dependencies=admin)
     def admin_partners(request: Request):
         return render(request, "admin/partners.html", {
-            "partners": repo.list_partners(), "statuses": PARTNER_STATUSES,
+            "partners": store().list_partners(), "statuses": PARTNER_STATUSES,
         })
 
     @app.post("/admin/partners/{partner_id}", dependencies=admin)
@@ -208,7 +268,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             r["floor_area"], r["floors"],
             {1: "있음", 0: "없음"}.get(r["has_elevator"], ""), r["monthly_cost"], r["concerns"],
             r["message"], yes_no(r["consent_marketing"]), r["status"], r["admin_memo"],
-        ] for r in repo.list_leads()]
+        ] for r in store().list_leads()]
         return csv_response("leads.csv", header, rows)
 
     @app.get("/admin/export/partners.csv", dependencies=admin)
@@ -219,7 +279,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             p["id"], p["created_at"], p["company"], p["contact_name"], p["phone"], p["email"],
             p["categories"], p["service_area"], p["license_info"], p["bulk_discount"],
             p["message"], p["status"], p["admin_memo"],
-        ] for p in repo.list_partners()]
+        ] for p in store().list_partners()]
         return csv_response("partners.csv", header, rows)
 
     return app

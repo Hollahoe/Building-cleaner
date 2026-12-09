@@ -25,6 +25,15 @@ class Settings:
     database_url: str = ""
     database_path: str = "data/app.db"
     cookie_secure: bool = False
+    # 저장소를 쓸 수 없을 때 그 이유. 비어 있으면 정상입니다.
+    # 앱은 이 값이 있어도 기동하고, 저장이 필요한 화면에서만 안내문을 보여 줍니다.
+    storage_error: str = ""
+
+
+DATABASE_URL_MISSING = (
+    "DATABASE_URL(데이터베이스 연결 주소) 환경 변수가 없습니다. "
+    "Vercel 프로젝트 설정의 Environment Variables에 Supabase 연결 주소를 넣고 다시 배포하세요."
+)
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -36,7 +45,11 @@ def _env_bool(name: str, default: bool) -> bool:
 
 def load_settings() -> Settings:
     d = Settings()
-    settings = Settings(
+    # Vercel 함수의 파일은 저장이 유지되지 않으므로 SQLite로 돌리면 신청 기록이 사라집니다.
+    # 그래서 Vercel에서는 Postgres 주소가 필수인데, 없다고 시작을 포기하지는 않습니다.
+    # (시작을 포기하면 첫 화면·개인정보·이용 안내까지 모두 500이 됩니다.)
+    missing_db_url = bool(os.getenv("VERCEL")) and not os.getenv("DATABASE_URL", "").strip()
+    return Settings(
         brand_name=os.getenv("BRAND_NAME", d.brand_name),
         service_area=os.getenv("SERVICE_AREA", d.service_area),
         contact_phone=os.getenv("CONTACT_PHONE", d.contact_phone),
@@ -49,11 +62,5 @@ def load_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", d.database_url),
         database_path=os.getenv("DATABASE_PATH", d.database_path),
         cookie_secure=_env_bool("COOKIE_SECURE", d.cookie_secure),
+        storage_error=DATABASE_URL_MISSING if missing_db_url else "",
     )
-    # Vercel 함수의 파일은 저장이 유지되지 않으므로 SQLite로 돌리면 신청 기록이 사라집니다.
-    if os.getenv("VERCEL") and not settings.database_url:
-        raise RuntimeError(
-            "Vercel에서는 DATABASE_URL(Supabase 연결 주소)을 환경 변수로 넣어야 합니다. "
-            "docs/deploy-guide.md 3단계를 보세요."
-        )
-    return settings

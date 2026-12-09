@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}잠시 신청을 받을 수 없습니다 · {{ s.brand_name }}{% endblock %}
+{% block description %}지금은 신청 접수가 잠시 어렵습니다. 전화나 카톡으로 연락 주세요.{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">{{ s.service_area }} 꼬마빌딩 건물주님께</p>
+  <h1>지금은 신청을<br>받을 수 없습니다</h1>
+  <p class="lead">잠시 뒤에 다시 시도해 주세요. 급하시면 전화나 카톡으로 바로 연락 주시면 저희가 직접 받아 적겠습니다.</p>
+  <div class="cta-row">
+    {% if s.contact_phone %}<a class="btn btn-primary" href="tel:{{ s.contact_phone }}">전화 {{ s.contact_phone }}</a>{% endif %}
+    {% if s.kakao_url %}<a class="btn btn-ghost" href="{{ s.kakao_url }}" rel="noopener">카톡으로 문의</a>{% endif %}
+    <a class="btn btn-ghost" href="/">첫 화면으로</a>
+  </div>
+</section>
+
+<section aria-labelledby="why">
+  <h2 id="why">무엇이 문제인가요?</h2>
+  <p>건물 정보를 저장하는 서버에 연결하지 못했습니다. 건물주님께서 입력하신 내용이 사라진 것은 아닙니다. 담당자가 원인을 확인하고 있습니다.</p>
+</section>
+{% endblock %}

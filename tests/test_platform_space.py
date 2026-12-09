@@ -60,13 +60,15 @@ def test_update_status_rejects_unknown_table_or_status(repo):
         repo.update_status("leads", 1, "없는상태", "")
 
 
-def test_vercel_requires_database_url(monkeypatch):
+def test_vercel_without_database_url_still_boots(monkeypatch):
+    """DB 주소가 없어도 설정 읽기는 실패하지 않는다. 저장소만 '없음'이 된다."""
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    with pytest.raises(RuntimeError, match="DATABASE_URL"):
-        load_settings()
+    settings = load_settings()
+    assert "DATABASE_URL" in settings.storage_error
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host:6543/postgres")
     assert load_settings().database_url.endswith("/postgres")
+    assert load_settings().storage_error == ""
 
 
 def test_env_settings_parsing(monkeypatch):
