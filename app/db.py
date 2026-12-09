@@ -7,6 +7,7 @@ DB 접근은 이 파일에만 둡니다. SQL은 `?` 자리표시자로 쓰고 Po
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -107,7 +108,10 @@ class Repo:
         self.path = database_path
         if self.dialect == "sqlite":
             Path(database_path).parent.mkdir(parents=True, exist_ok=True)
-        self._create_schema()
+        # 표 만들기는 첫 DB 사용 때로 미룹니다. 시작할 때 DB에 붙으려다 실패하면
+        # DB를 쓰지 않는 화면(첫 화면·개인정보·/healthz)까지 함께 죽기 때문입니다.
+        self._schema_ready = False
+        self._schema_lock = threading.Lock()
 
     # ---- 연결 -------------------------------------------------------------
     @contextmanager
@@ -124,6 +128,11 @@ class Repo:
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys = ON")
         try:
+            if not self._schema_ready:
+                with self._schema_lock:
+                    if not self._schema_ready:
+                        self._create_schema(conn)
+                        self._schema_ready = True
             yield conn
             conn.commit()
         except Exception:
@@ -135,11 +144,10 @@ class Repo:
     def _sql(self, sql: str) -> str:
         return sql.replace("?", "%s") if self.dialect == "postgres" else sql
 
-    def _create_schema(self) -> None:
+    def _create_schema(self, conn: Any) -> None:
         id_col = _ID_COLUMN[self.dialect]
-        with self._conn() as conn:
-            for name, body in _TABLES.items():
-                conn.execute(f"CREATE TABLE IF NOT EXISTS {name} ({body.format(id=id_col)})")
+        for name, body in _TABLES.items():
+            conn.execute(f"CREATE TABLE IF NOT EXISTS {name} ({body.format(id=id_col)})")
 
     def _all(self, sql: str, params: tuple | list = ()) -> list[Row]:
         with self._conn() as conn:

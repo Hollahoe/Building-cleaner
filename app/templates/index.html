@@ -2,37 +2,65 @@
 {% block content %}
 <section class="hero">
   <p class="eyebrow">{{ s.service_area }} 꼬마빌딩 건물주님께</p>
-  <h1>관리사무소 없는 건물의<br>관리사무소가 됩니다</h1>
-  <p class="lead">승강기·소방·전기·저수조 점검 날짜를 챙기고, 점검하는 날 현장에 나가고, 지적사항 처리와 기록까지 맡습니다.</p>
+  <h1>승강기·소방·전기 점검,<br>언제 끝나는지 아세요?</h1>
+  <p class="lead"><strong>법정점검 만료일과 과태료 위험을 A4 1장</strong>으로 정리해 무료로 보내 드립니다. 건물 주소와 연락처만 남겨 주세요.</p>
   <div class="cta-row">
-    <a class="btn btn-primary" href="/diagnosis">상담 신청</a>
-    {% if s.kakao_url %}<a class="btn btn-ghost" href="{{ s.kakao_url }}" rel="noopener">카톡 문의</a>{% endif %}
+    <a class="btn btn-primary btn-xl" href="/diagnosis">무료 1장 진단 신청</a>
   </div>
+  {% if s.contact_phone or s.kakao_url %}
+  <div class="cta-row">
+    {% if s.contact_phone %}<a class="btn btn-ghost" href="tel:{{ s.contact_phone }}">전화 {{ s.contact_phone }}</a>{% endif %}
+    {% if s.kakao_url %}<a class="btn btn-ghost" href="{{ s.kakao_url }}" rel="noopener">카톡으로 문의</a>{% endif %}
+  </div>
+  {% endif %}
+  <p class="hint">신청은 2분이면 끝납니다. 필수는 건물 주소와 연락처뿐이고, 신청만으로 계약되지 않습니다.</p>
 </section>
 
-<section aria-labelledby="levels">
-  <h2 id="levels">맡기실 수 있는 일</h2>
+<section aria-labelledby="in-report">
+  <h2 id="in-report">1장에 담기는 것</h2>
   <ol class="steps">
-    <li><strong>관리</strong><span>법정 점검을 놓치지 않게 챙깁니다. 순회 점검·청소·관리비 정산까지 묶어 맡기실 수도 있습니다.</span></li>
-    <li><strong>수익 진단</strong><span>주변 상권을 살펴 월세 수입에 유리한 업종을 제안합니다.</span></li>
-    <li><strong>공간 기획</strong><span>사람들이 찾아오고 싶은 건물이 되도록 건물의 주제를 함께 잡습니다. 준비 중입니다.</span></li>
+    <li><strong>점검 달력</strong><span>승강기 정기검사, 소방 작동·종합점검, 전기 안전관리, 저수조 청소 — 이 건물이 다음에 받아야 할 날짜를 항목별로 한 줄씩 적습니다.</span></li>
+    <li><strong>과태료 위험</strong><span>기한을 넘겼거나 넘길 위험이 있는 항목을 표시하고, 지금 해야 할 일을 순서대로 적습니다. 소방 점검 결과 보고가 늦으면 지방자치단체 기준 50만~300만 원의 과태료가 나옵니다.</span></li>
+    <li><strong>앞으로 3개월 할 일</strong><span>건물주님과 업체, 저희가 각각 무엇을 언제까지 하는지 체크리스트로 정리합니다.</span></li>
   </ol>
+  <p class="hint">왜 무료인가요? 이 1장이 저희를 알리는 가장 정확한 방법이기 때문입니다. 리포트를 받고 나서 맡기실지는 그때 정하시면 됩니다.</p>
 </section>
 
 <section aria-labelledby="how">
   <h2 id="how">이렇게 진행돼요</h2>
   <ol class="steps">
-    <li><strong>상담 신청</strong><span>건물 주소와 연락처를 남겨 주세요. 비용도 약속도 없습니다.</span></li>
-    <li><strong>전화와 방문</strong><span>전화로 건물 상황을 여쭙고, 필요하면 찾아가 점검 현황을 확인합니다.</span></li>
-    <li><strong>계약은 건물주님 명의로</strong><span>업체와 직접 계약하십니다. 저희가 맡는 일과 건물주님께 남는 책임은 한 장으로 정리해 드립니다.</span></li>
-    <li><strong>매달 보고</strong><span>점검 결과와 처리한 일을 우편과 웹으로 알려 드립니다.</span></li>
+    <li><strong>건물 주소와 연락처 남기기</strong><span>2분이면 끝납니다. 이름, 전화번호, 건물 주소만 필수입니다.</span></li>
+    <li><strong>전화로 몇 가지만 확인</strong><span>승강기 유무와 사용승인 연도처럼, 점검 날짜를 계산하는 데 필요한 것만 여쭙습니다. 모르시면 저희가 주소로 확인합니다.</span></li>
+    <li><strong>1장 리포트 받기</strong><span>카톡·문자·우편 중 편하신 방법으로 보내 드립니다. 비용은 없습니다.</span></li>
+  </ol>
+</section>
+
+<section class="panel" aria-labelledby="senior">
+  <h2 id="senior">휴대폰이 어려우셔도 됩니다</h2>
+  <p>서울에서 비주거용 건물을 임대하는 사업자 대표의 52.3%가 60세 이상입니다(전국사업체조사 2024). 그래서 글씨와 버튼을 크게 만들었지만, 그것보다 쉬운 방법이 하나 더 있습니다. <strong>전화 한 통</strong>이면 저희가 받아 적습니다.</p>
+  {% if s.contact_phone %}
+  <p class="big-phone"><a href="tel:{{ s.contact_phone }}">{{ s.contact_phone }}</a></p>
+  {% endif %}
+  <p class="hint">
+    {%- if s.contact_phone %}전화가 어려우시면 문자로 성함과 건물 주소만 보내 주셔도 됩니다.
+    {%- else %}신청서에 연락처를 남겨 주시면 저희가 먼저 전화드립니다.{% endif -%}
+  </p>
+</section>
+
+<section aria-labelledby="levels">
+  <h2 id="levels">진단 뒤에 맡기실 수 있는 일</h2>
+  <p class="hint">진단을 받으셨다고 맡기셔야 하는 것은 아닙니다. 필요하실 때 하나씩 고르시면 됩니다.</p>
+  <ol class="steps">
+    <li><strong>점검관리 — 지금 하는 일</strong><span>법정 점검 일정 관리, 점검하는 날 현장 입회, 지적사항 처리, 기록 보관. 정해진 월 요금으로 받습니다.</span></li>
+    <li><strong>종합관리 — 함께 하실 수 있는 일</strong><span>점검관리에 순회 점검, 청소, 관리비 정산을 더합니다. 건물 상황을 보고 견적을 드립니다.</span></li>
+    <li><strong>수익 진단·공간 기획 — 준비 중</strong><span>주변 상권에 맞는 업종 제안, 건물의 주제를 함께 잡는 일은 아직 준비 중입니다. 먼저 법정 점검부터 챙기겠습니다.</span></li>
   </ol>
 </section>
 
 <section aria-labelledby="fee" class="panel">
   <h2 id="fee">비용</h2>
   <p class="big">{{ s.fee_text }}</p>
-  <p class="hint">상담은 무료입니다. 요금과 조건은 계약 전에 서면으로 안내해 드립니다.</p>
+  <p class="hint">1장 진단은 무료입니다. 관리 요금과 조건은 계약 전에 서면으로 안내해 드립니다.</p>
 </section>
 
 <section aria-labelledby="not-do">
@@ -55,8 +83,12 @@
 <section aria-labelledby="faq">
   <h2 id="faq">자주 묻는 질문</h2>
   <details>
-    <summary>신청하면 바로 계약해야 하나요?</summary>
-    <p>아닙니다. 상담은 무료이고, 신청만으로 계약이 되지 않습니다.</p>
+    <summary>진단을 받으면 꼭 맡겨야 하나요?</summary>
+    <p>아닙니다. 1장 리포트는 무료이고, 맡기실지는 리포트를 보신 뒤에 정하시면 됩니다. 신청만으로 계약이 되지 않습니다.</p>
+  </details>
+  <details>
+    <summary>무엇을 준비해야 하나요?</summary>
+    <p>건물 주소와 연락받으실 전화번호만 있으면 됩니다. 사용승인 연도나 승강기 설치 연도는 모르셔도 저희가 주소로 확인합니다.</p>
   </details>
   <details>
     <summary>업체 계약은 누구 이름으로 하나요?</summary>
@@ -68,7 +100,7 @@
   </details>
   <details>
     <summary>제 정보는 어디에 쓰이나요?</summary>
-    <p>상담과 결과 안내 연락에만 씁니다. 다른 곳에 넘기지 않습니다. 자세한 내용은 <a href="/privacy">개인정보처리방침</a>에 있습니다.</p>
+    <p>진단과 결과 안내 연락에만 씁니다. 다른 곳에 넘기지 않습니다. 자세한 내용은 <a href="/privacy">개인정보처리방침</a>에 있습니다.</p>
   </details>
 </section>
 {% endblock %}

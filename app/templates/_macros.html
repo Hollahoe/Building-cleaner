@@ -30,12 +30,8 @@
 
 {% macro contact_and_building(values, errors, building_types) -%}
 <fieldset>
-  <legend>연락처</legend>
-  {{ input("name", "이름", values, errors, required=true, autocomplete="name") }}
-  {{ input("phone", "전화번호", values, errors, type="tel", required=true, autocomplete="tel", inputmode="tel", placeholder="010-1234-5678") }}
-</fieldset>
-<fieldset>
-  <legend>건물 정보</legend>
+  <legend>1. 건물 정보</legend>
+  <p class="hint">건물 주소만 알려 주시면 됩니다. 나머지는 아시는 데까지 적어 주세요.</p>
   {{ input("district", "건물 주소", values, errors, required=true, placeholder="예: 마포구 망원동 123-4", hint="건물의 점검 현황을 미리 살펴보는 데 씁니다.") }}
   <div class="field{% if errors.get('building_type') %} has-error{% endif %}">
     <label for="building_type">건물 유형 <span class="req">필수</span></label>
@@ -46,9 +42,14 @@
     {{ error(errors, "building_type") }}
   </div>
   <div class="row-2">
-    {{ input("floor_area", "연면적", values, errors, placeholder="예: 60평") }}
-    {{ input("floors", "층수", values, errors, type="number", inputmode="numeric", placeholder="예: 4") }}
+    {{ input("floor_area", "연면적", values, errors, placeholder="예: 60평", hint="모르시면 비워 두세요.") }}
+    {{ input("floors", "층수", values, errors, type="number", inputmode="numeric", placeholder="예: 4", hint="모르시면 비워 두세요.") }}
   </div>
+</fieldset>
+<fieldset>
+  <legend>2. 연락 받으실 곳</legend>
+  {{ input("name", "성함", values, errors, required=true, autocomplete="name") }}
+  {{ input("phone", "전화번호", values, errors, type="tel", required=true, autocomplete="tel", inputmode="tel", placeholder="010-1234-5678", hint="진단 결과를 안내드릴 번호입니다.") }}
 </fieldset>
 {%- endmacro %}
 
