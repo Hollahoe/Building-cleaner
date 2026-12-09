@@ -106,7 +106,7 @@ def test_asgi_boots_on_vercel_without_database_url(monkeypatch, tmp_path):
 
 
 def test_last_resort_app_still_serves_pages_when_startup_fails():
-    from app.asgi import _failure_app
+    from app.web import _failure_app
 
     client = TestClient(_failure_app(RuntimeError("DATABASE_URL 없음")))
     root = client.get("/")
