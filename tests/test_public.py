@@ -7,10 +7,29 @@ def test_home_is_consultation_first_and_has_security_headers(client):
     res = client.get("/")
     assert res.status_code == 200
     assert "빌딩모아관리" in res.text
-    assert 'href="/diagnosis">상담 신청</a>' in res.text
+    assert 'href="/diagnosis">무료 1장 진단 신청</a>' in res.text
     assert "공동구매" not in res.text
     assert res.headers["X-Frame-Options"] == "DENY"
     assert "script-src 'none'" in res.headers["Content-Security-Policy"]
+
+
+def test_home_leads_with_the_inspection_wedge(client):
+    """P0 쐐기: 관리·수익 진단·공간 기획 나열이 아니라 법정점검 만료일·과태료 1장 진단."""
+    html = client.get("/").text
+    assert "법정점검 만료일과 과태료 위험을 A4 1장" in html
+    assert "과태료" in html
+    assert "1장에 담기는 것" in html
+    # 수익 진단·공간 기획은 부가 항목으로만 남긴다.
+    assert "수익 진단·공간 기획 — 준비 중" in html
+
+
+def test_home_is_readable_for_seniors(client):
+    """P1: 큰 글씨 CTA와 전화·카톡 동선, 주소+연락처 중심 신청 안내."""
+    html = client.get("/").text
+    assert "btn-xl" in html
+    assert "52.3%" in html
+    assert "휴대폰이 어려우셔도 됩니다" in html
+    assert "건물 주소와 연락처만 남겨 주세요" in html
 
 
 def test_home_links_only_to_pages_that_exist(client):
@@ -34,8 +53,10 @@ def _diagnosis(client, **fields):
 
 def test_consultation_form_asks_for_address(client):
     page = client.get("/diagnosis").text
-    assert "<h1>상담 신청</h1>" in page
+    assert "<h1>무료 1장 진단 신청</h1>" in page
+    assert '1. 건물 정보' in page
     assert '<label for="district">건물 주소' in page
+    assert page.index('id="district"') < page.index('id="name"'), "주소를 연락처보다 먼저 물어야 합니다"
     assert "공동구매" not in page
 
 
@@ -98,7 +119,7 @@ def test_user_input_is_escaped(client, repo, app):
 
 
 def test_thanks_pages(client):
-    assert "상담 신청이 접수됐습니다" in client.get("/thanks").text
+    assert "진단 신청이 접수됐습니다" in client.get("/thanks").text
     assert "업체 등록이 접수됐습니다" in client.get("/thanks?kind=partner").text
 
 
