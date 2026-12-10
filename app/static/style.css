@@ -231,3 +231,16 @@ code { background: var(--bg-soft); padding: 1px 6px; border-radius: 4px; }
 .cta-panel .btn-xl { width: 100%; }
 @media (min-width: 640px) { .cta-panel .btn-xl { width: auto; } }
 .sources { font-size: 16px; color: var(--ink-soft); }
+
+/* 전문 업종 입점 분석(/check/tenant) */
+.cat-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+@media (min-width: 640px) { .cat-list { grid-template-columns: repeat(3, 1fr); } }
+.cat-list a { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; min-height: 76px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; text-decoration: none; }
+.cat-list a:hover, .cat-list a[aria-current] { border-color: var(--brand); background: var(--brand-tint); }
+.cat-list a[aria-current] { border-width: 3px; }
+.cat-list strong { font-size: 20px; }
+.cat-list a > span:last-child { grid-column: 2; color: var(--ink-soft); font-size: 16px; }
+.cat-emoji { grid-row: span 2; font-size: 34px; line-height: 1; }
+.unit { font-weight: 500; color: var(--ink-soft); }
+.score strong.sim-number { font-size: 40px; }
+@media (max-width: 480px) { .score strong.sim-number { font-size: 32px; } }

@@ -15,7 +15,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import check, forms
+from . import check, forms, tenant
 from .config import DATABASE_URL_MISSING, Settings, load_settings
 from .db import LEAD_STATUSES, PARTNER_STATUSES, Repo
 from .security import (
@@ -69,17 +69,49 @@ def check_context(settings: Settings, q: str, fire: str, elec: str, lift: str, s
     if result:
         cta["q"] = result["address"] if result["kind"] == "building" else result["query"]
         cta.update({k: result[v] for k, v in (("fire", "fire"), ("elec", "electric"), ("lift", "lift")) if result[v]})
-    return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "cta_query": urlencode(cta)}
+    return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "cta_query": urlencode(cta),
+            "tenant_categories": tenant.CATEGORIES,
+            "keep_query": urlencode({k: v for k, v in cta.items() if k != "src"})}
 
 
-def check_prefill(settings: Settings, q: str, want: str, fire: str, elec: str, lift: str) -> dict[str, str]:
+def tenant_context(settings: Settings, params: Any, storage_ok: bool) -> dict[str, Any]:
+    """전문 업종 입점 분석 화면에 넘길 값. 건물 자가진단과 같이 저장소를 쓰지 않습니다."""
+    data = check.load(settings.check_data_dir)
+    q = params.get("q", "")
+    answers = {k: params.get(k, "") for k in ("fire", "elec", "lift")}
+    result = tenant.analyze(data, q, params.get("cat", ""), params, fire=answers["fire"], electric=answers["elec"],
+                            lift=answers["lift"]) if q.strip() else None
+    keep: dict[str, str] = {}  # 화면을 옮겨 다녀도 들고 다닐 값(주소와 건물주 답)
+    if result:
+        keep["q"] = result["address"] if result["kind"] == "building" else result["query"]
+        keep.update({k: result[v] for k, v in (("fire", "fire"), ("elec", "electric"), ("lift", "lift")) if result[v]})
+    cta = {"src": "check", **keep, "want": "tenant"}
+    if result and result.get("tenant"):
+        cta["cat"] = result["cat"]
+        sim = result["tenant"]["sim"]
+        if sim["done"]:
+            cta.update({k: v for k, v in sim["values"].items() if v})
+    return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "tenant_categories": tenant.CATEGORIES, "won": tenant.won,
+            "keep": keep, "keep_query": urlencode(keep), "cta_query": urlencode(cta)}
+
+
+def check_prefill(settings: Settings, q: str, want: str, fire: str, elec: str, lift: str,
+                  params: Any = None) -> dict[str, str]:
     """자가진단에서 넘어온 신청서에 건물 주소와 진단 요약을 미리 적어 둡니다."""
-    result = check.diagnose(check.load(settings.check_data_dir), q, fire=fire, electric=elec, lift=lift)
+    data = check.load(settings.check_data_dir)
+    extra: list[str] = []
+    ask = {"report": "이 진단표를 카톡이나 PDF로 받고 싶습니다.", "visit": "무료 현장 진단을 받고 싶습니다."}.get(want, "")
+    if want == "tenant" and params is not None:
+        result = tenant.analyze(data, q, params.get("cat", ""), params, fire=fire, electric=elec, lift=lift)
+        extra = tenant.summary_lines(result)
+        label = result["tenant"]["label"] if result.get("tenant") else "전문 업종"
+        ask = f"{label} 입점 준비(승강기·소방·현장 진단)를 받고 싶습니다."
+    else:
+        result = check.diagnose(data, q, fire=fire, electric=elec, lift=lift)
     found = result["kind"] == "building"
     address = result["address"] if found else result["query"]
     summary = result["summary"] if found else f"[자가진단] {address} · 공개 자료에서 건물을 찾지 못함"
-    ask = {"report": "이 진단표를 카톡이나 PDF로 받고 싶습니다.", "visit": "무료 현장 진단을 받고 싶습니다."}.get(want, "")
-    return {"district": address[:100], "message": "\n".join(filter(None, (ask, summary)))}
+    return {"district": address[:100], "message": "\n".join(filter(None, (ask, summary, *extra)))[:1000]}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -120,6 +152,11 @@ def _failure_app(exc: BaseException) -> FastAPI:
         def building_check(request: Request, q: str = "", fire: str = "", elec: str = "", lift: str = ""):
             ctx = check_context(settings, q, fire, elec, lift, storage_ok=False)
             return templates.TemplateResponse(request, "check.html", {"s": settings, **ctx})
+
+        @app.get("/check/tenant", response_class=HTMLResponse)
+        def tenant_check(request: Request):
+            ctx = tenant_context(settings, request.query_params, storage_ok=False)
+            return templates.TemplateResponse(request, "tenant.html", {"s": settings, **ctx})
 
     @app.get("/{path:path}", response_class=HTMLResponse)
     def unavailable(request: Request, path: str = ""):
@@ -230,6 +267,11 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
     def building_check(request: Request, q: str = "", fire: str = "", elec: str = "", lift: str = ""):
         return render(request, "check.html", check_context(settings, q, fire, elec, lift, not storage_error))
 
+    # 전문 업종 입점 분석과 임차 이득 계산(2단계). 자가진단과 같이 저장소를 쓰지 않습니다.
+    @app.get("/check/tenant", response_class=HTMLResponse)
+    def tenant_check(request: Request):
+        return render(request, "tenant.html", tenant_context(settings, request.query_params, not storage_error))
+
     @app.get("/partners", response_class=HTMLResponse)
     def partner_form(request: Request):
         if storage_error:
@@ -260,7 +302,7 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
             return unavailable(request, storage_error)
         values = {"src": src[:10], "ref": ref[:16]}
         if src == "check" and q.strip():
-            values.update(check_prefill(settings, q, want, fire, elec, lift))
+            values.update(check_prefill(settings, q, want, fire, elec, lift, request.query_params))
         return render(request, "diagnosis.html", {
             "values": values, "errors": {}, "concerns": forms.CONCERNS, "selected": [],
         })

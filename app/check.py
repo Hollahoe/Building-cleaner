@@ -150,6 +150,10 @@ class Building:
     raw_s500: str
     raw_station: str
     raw_peers: str
+    raw_t300: str = ""   # 반경 300m 안 세부 업종별 업소 수(전문 업종 입점 분석)
+    raw_t500: str = ""
+    raw_tin: str = ""    # 이 건물 주소의 세부 업종별 업소 수. ''이면 상가 자료에 이 주소가 없음
+    raw_harm: str = ""   # 이 건물 주소의 노래방·유흥주점 등(학원과 같은 건물에 있으면 확인이 필요한 업종)
 
     @property
     def address(self) -> str:
@@ -200,6 +204,8 @@ def load(data_dir: str = "") -> CheckData:
                 jibun=tuple(filter(None, r["jibun"].split("|"))), name=r["name"], use=r["use"],
                 floors=int(r["floors"] or 0), raw_elevators=r["elev"], raw_s300=r["s300"],
                 raw_s500=r["s500"], raw_station=r["station"], raw_peers=r["peers"],
+                raw_t300=r.get("t300", ""), raw_t500=r.get("t500", ""), raw_tin=r.get("tin", ""),
+                raw_harm=r.get("harm", ""),
             )
             data.buildings.append(b)
             if b.road:
@@ -214,7 +220,7 @@ def load(data_dir: str = "") -> CheckData:
         for r in csv.DictReader(f):
             data.areas[(r["gu"], r["dong"])] = {
                 "stores": _ints(r["stores"]), "buildings": int(r["n_bldg"]),
-                "old15": int(r["n_old15"]), "old25": int(r["n_old25"]),
+                "old15": int(r["n_old15"]), "old25": int(r["n_old25"]), "tenants": _ints(r.get("tenants", "")),
             }
     with open(base / "rent.csv", encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
