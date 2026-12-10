@@ -14,7 +14,9 @@ from app.web import create_app
 from .conftest import csrf_from
 
 # 저장소 없이도 보여야 하는 화면 (첫 화면·약관·정적 파일).
-ALWAYS_ON = ("/", "/privacy", "/terms", "/partners", "/diagnosis", "/thanks")
+ALWAYS_ON = ("/", "/privacy", "/terms", "/thanks")
+# 저장이 필요한 신청 화면. 다 쓰고 나서야 실패를 알게 하지 않고, 열 때부터 안내문을 보여 준다.
+NEEDS_STORAGE = ("/diagnosis", "/letter", "/partners")
 
 
 def test_pages_render_when_database_url_is_missing(tmp_path):
@@ -28,6 +30,13 @@ def test_pages_render_when_database_url_is_missing(tmp_path):
         res = client.get(path)
         assert res.status_code == 200, path
         assert "빌딩모아관리" in res.text
+
+    for path in NEEDS_STORAGE:
+        res = client.get(path)
+        assert res.status_code == 503, path
+        assert "받을 수 없습니다" in res.text
+        assert "DATABASE_URL" not in res.text
+        assert 'name="phone"' not in res.text  # 저장 못 할 신청서는 보여 주지 않는다
 
     css = client.get("/static/style.css")
     assert css.status_code == 200
@@ -45,7 +54,8 @@ def test_submitting_a_lead_without_storage_is_a_friendly_503(tmp_path):
         storage_error="데이터베이스에 연결하지 못했습니다.",
     ))
     client = TestClient(app)
-    token = csrf_from(client.get("/diagnosis").text)
+    client.get("/")  # 신청서는 안 보이지만, 열어 둔 화면에서 보내는 경우를 흉내 낸다
+    token = client.cookies["csrftoken"]
 
     res = client.post("/diagnosis", data={
         "csrf_token": token, "name": "김건물", "phone": "01012345678",
@@ -53,7 +63,10 @@ def test_submitting_a_lead_without_storage_is_a_friendly_503(tmp_path):
     }, follow_redirects=False)
 
     assert res.status_code == 503
-    assert "잠시" in res.text or "받을 수 없습니다" in res.text
+    assert "받을 수 없습니다" in res.text
+    # 저장되지 않았다는 사실을 숨기지 않는다.
+    assert "저장되지 않았습니다" in res.text
+    assert "사라진 것은 아닙니다" not in res.text
     assert "FUNCTION_INVOCATION_FAILED" not in res.text
     # 건물주에게 기술 용어를 그대로 보여 주지 않는다.
     assert "DATABASE_URL" not in res.text

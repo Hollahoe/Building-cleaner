@@ -53,11 +53,11 @@
 </fieldset>
 {%- endmacro %}
 
-{% macro collect_consent(errors, purpose) -%}
+{% macro collect_consent(errors, purpose, items="이름, 전화번호, 건물 주소·유형·연면적·층수, 승강기 유무, 관리비, 고민 항목, 남긴 말") -%}
 <div class="consent{% if errors.get('consent_collect') %} has-error{% endif %}">
   <p class="consent-title">개인정보 수집·이용 동의 <span class="req">필수</span></p>
   <table class="consent-table">
-    <tr><th scope="row">수집 항목</th><td>이름, 전화번호, 건물 주소·유형·연면적·층수, 승강기 유무, 관리비, 고민 항목, 남긴 말</td></tr>
+    <tr><th scope="row">수집 항목</th><td>{{ items }}</td></tr>
     <tr><th scope="row">이용 목적</th><td><strong>{{ purpose }}</strong></td></tr>
     <tr><th scope="row">보유 기간</th><td><strong>신청일부터 1년. 삭제를 요청하시면 바로 지웁니다.</strong></td></tr>
   </table>
