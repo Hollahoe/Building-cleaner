@@ -8,11 +8,13 @@
   --stations    국가철도공단 도시광역철도 역사정보 xlsx   (data.kric.go.kr, 공공데이터포털 15093755)
   --ridership   서울시 지하철 호선별 역별 승하차 인원 csv (서울 열린데이터광장 OA-12914, 한 달치)
   --rent        research/official-stats/rent_vacancy_seoul_2026Q2.csv (KOSIS 임대동향조사에서 옮긴 값)
+  --income-return research/official-stats/income_return_seoul_2026Q2.csv (같은 조사의 소득수익률)
 
 만드는 파일:
-  buildings.csv.gz  건물 한 곳이 한 줄. 승강기, 반경 300m·500m 업종별 업소 수, 가까운 역, 주변 건물 비교
+  buildings.csv.gz  건물 한 곳이 한 줄. 승강기, 반경 300m·500m 업종별 업소 수, 가까운 역, 주변 건물 비교,
+                    세부 업종(의원·약국·학원·동물병원 등) 수와 이 건물 안 업소(전문 업종 입점 분석용)
   areas.csv         구·법정동 통계(주소를 찾지 못했을 때 대신 보여 줌)
-  rent.csv          구 안 상권의 임대료·공실률
+  rent.csv          구 안 상권의 임대료·공실률·소득수익률
   meta.json         자료 기준일, 업종 이름, 건수
 
 지키는 것:
@@ -47,9 +49,9 @@ sys.path.insert(0, str(ROOT))
 from app import check  # noqa: E402 - 주소 읽는 규칙을 화면과 똑같이 씁니다.
 
 BUILDING_HEADER = ["gu", "road", "num", "dong", "jibun", "name", "use", "floors", "elev",
-                   "s300", "s500", "station", "peers"]
-AREA_HEADER = ["gu", "dong", "stores", "n_bldg", "n_old15", "n_old25"]
-RENT_HEADER = ["gu", "area", "rent", "vacancy", "avg_floors", "avg_area", "sample"]
+                   "s300", "s500", "station", "peers", "t300", "t500", "tin", "harm"]
+AREA_HEADER = ["gu", "dong", "stores", "n_bldg", "n_old15", "n_old25", "tenants"]
+RENT_HEADER = ["gu", "area", "rent", "vacancy", "avg_floors", "avg_area", "sample", "income_return"]
 
 # 구 → 한국부동산원 임대동향조사 상권(중대형 상가). 상권 경계는 공표되지 않아 건물이 어느 상권인지는
 # 가리지 않고, 그 구에 걸친 상권을 모두 보여 줍니다. 강남대로는 강남구·서초구 경계 도로입니다.
@@ -59,6 +61,34 @@ RENT_AREAS = {
     "마포구": ["공덕역", "동교/연남", "망원역", "홍대/합정"],
     "서울": ["서울"],
 }
+
+# 전문 업종 입점 분석(/check/tenant)에서 세는 세부 업종: (이름표, 화면 이름, 상가정보 소분류 코드)
+TENANT_GROUPS = [
+    ("clinic", "의원", ("Q10201", "Q10202", "Q10203", "Q10204", "Q10205", "Q10206", "Q10207", "Q10208", "Q10209", "Q10212")),
+    ("dental", "치과의원", ("Q10210",)),
+    ("oriental", "한의원", ("Q10211",)),
+    ("hospital", "병원", ("Q10101", "Q10102", "Q10103", "Q10104", "Q10105")),
+    ("pharmacy", "약국", ("G21501",)),
+    ("cram", "입시·교과학원", ("P10501",)),
+    ("language", "외국어학원", ("P10615",)),
+    ("arts", "음악·미술학원", ("P10609", "P10611")),
+    ("study", "독서실·스터디카페", ("R10202",)),
+    ("vet", "동물병원", ("M11101",)),
+    ("pilates", "요가·필라테스", ("P10603",)),
+    ("hair", "미용실", ("S20701",)),
+    ("skin", "피부관리·네일", ("S20702", "S20703")),
+]
+# 학원과 같은 건물에 있으면 등록이 막힐 수 있는 업종(학원법 제5조, 교육환경법 제9조).
+# 상가정보의 업종 분류이지 영업 허가 종류가 아니므로 화면에서는 '확인 필요'로만 씁니다.
+HARM_GROUPS = [
+    ("karaoke", "노래방", ("R10407",)),
+    ("bar", "유흥주점", ("I21101", "I21102")),
+    ("motel", "여관·모텔", ("I10102",)),
+    ("arcade", "전자 게임장", ("R10404",)),
+    ("pc", "PC방", ("R10406",)),
+]
+SUB_INDEX = {code: i for i, (_k, _n, codes) in enumerate(TENANT_GROUPS + HARM_GROUPS) for code in codes}
+N_TENANT = len(TENANT_GROUPS)
 
 NAME_WORDS = ("빌딩", "타워", "프라자", "플라자", "센터", "상가", "오피스텔", "아파트", "빌라", "맨션",
               "하우스", "타운", "스퀘어", "백화점", "시장", "병원", "교회", "성당", "호텔", "사옥", "회관")
@@ -175,7 +205,7 @@ def read_coords(path: Path, gus: set[str]) -> dict[tuple[str, str, str], tuple[f
 
 def read_stores(path: Path, gus: set[str]):
     """서울·경기 업소를 읽어 (업소 점 목록, 대상 구의 건물별 정보, 업종 이름)."""
-    points: list[tuple[float, float, str]] = []
+    points: list[tuple[float, float, str, int]] = []
     places: dict[tuple[str, str, str], dict] = {}
     categories: dict[str, str] = {}
     for region in ("서울", "경기"):
@@ -188,18 +218,22 @@ def read_stores(path: Path, gus: set[str]):
             if not code:
                 continue
             categories.setdefault(code, r.get("상권업종대분류명") or code)
-            points.append((lon, lat, code))
+            sub = SUB_INDEX.get(r.get("상권업종소분류코드") or "", -1)
+            points.append((lon, lat, code, sub))
             gu = r.get("시군구명") or ""
             if region != "서울" or gu not in gus or not r.get("도로명") or not r.get("건물본번지"):
                 continue
             road = (r["도로명"].split() or [""])[-1]
             number = r["건물본번지"] + (f"-{r['건물부번지']}" if (r.get("건물부번지") or "").strip("0") else "")
             p = places.setdefault((gu, road, number), {"lon": 0.0, "lat": 0.0, "n": 0, "dong": Counter(),
-                                                       "jibun": Counter(), "name": Counter(), "cats": Counter()})
+                                                       "jibun": Counter(), "name": Counter(), "cats": Counter(),
+                                                       "sub": Counter()})
             p["lon"] += lon
             p["lat"] += lat
             p["n"] += 1
             p["cats"][code] += 1
+            if sub >= 0:
+                p["sub"][sub] += 1
             dong = r.get("법정동명") or ""
             if dong:
                 p["dong"][dong] += 1
@@ -329,9 +363,9 @@ def build(args) -> dict:
     codes = sorted(categories)
 
     store_grid = Grid()
-    for lon, lat, code in points:
+    for lon, lat, code, sub in points:
         if 37.3 < lat < 37.75 and 126.75 < lon < 127.3:
-            store_grid.add(lon, lat, codes.index(code))
+            store_grid.add(lon, lat, (codes.index(code), sub))
     station_grid = Grid()
     for name, s in stations.items():
         for lon, lat in s["points"]:
@@ -356,6 +390,8 @@ def build(args) -> dict:
 
     rows = []
     area_stores: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    area_tenants: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    near_by_gu: dict[str, list[list[int]]] = defaultdict(list)
     area_bldg: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
     for key in keys:
         gu, road, number = key
@@ -369,20 +405,31 @@ def build(args) -> dict:
         row = {"gu": gu, "road": road, "num": number, "dong": dong, "use": use,
                "jibun": "|".join(lot for lot, _ in p["jibun"].most_common(3)) if p else "",
                "name": p["name"].most_common(1)[0][0] if p and p["name"] else "",
-               "floors": e["floors"] if e else "", "elev": "", "s300": "", "s500": "", "station": "", "peers": ""}
+               "floors": e["floors"] if e else "", "elev": "", "s300": "", "s500": "", "station": "", "peers": "",
+               "t300": "", "t500": "", "tin": "", "harm": ""}
         if e:
             row["elev"] = ";".join(",".join(x) for x in sorted(e["elev"], key=lambda x: (x[4] != "운행중", x[1])))
         if p:
             for area in {(gu, dong), (gu, "")}:
                 area_stores[area].update(p["cats"])
+                area_tenants[area].update(p["sub"])
+            row["tin"] = ",".join(str(p["sub"].get(i, 0)) for i in range(N_TENANT))
+            row["harm"] = ",".join(str(p["sub"].get(N_TENANT + i, 0)) for i in range(len(HARM_GROUPS)))
         if key in position:
             lon, lat = position[key]
             c300, c500 = [0] * len(codes), [0] * len(codes)
-            for d2, idx in store_grid.near(lon, lat, 500):
+            t300, t500 = [0] * N_TENANT, [0] * N_TENANT
+            for d2, (idx, sub) in store_grid.near(lon, lat, 500):
                 c500[idx] += 1
                 if d2 <= 300 * 300:
                     c300[idx] += 1
+                if 0 <= sub < N_TENANT:
+                    t500[sub] += 1
+                    if d2 <= 300 * 300:
+                        t300[sub] += 1
             row["s300"], row["s500"] = ",".join(map(str, c300)), ",".join(map(str, c500))
+            row["t300"], row["t500"] = ",".join(map(str, t300)), ",".join(map(str, t500))
+            near_by_gu[gu].append(t500)
             near = min(station_grid.near(lon, lat, 3000), default=None, key=lambda t: t[0])
             if near:
                 s = stations[near[1]]
@@ -411,12 +458,19 @@ def build(args) -> dict:
         writer.writerow(AREA_HEADER)
         for (gu, dong) in sorted(set(area_stores) | set(area_bldg)):
             counts = area_stores.get((gu, dong), Counter())
-            writer.writerow([gu, dong, ",".join(str(counts.get(c, 0)) for c in codes), *area_bldg[(gu, dong)]])
-    rent_period = write_rent(args.rent, out / "rent.csv", gus)
+            tenants = area_tenants.get((gu, dong), Counter())
+            writer.writerow([gu, dong, ",".join(str(counts.get(c, 0)) for c in codes), *area_bldg[(gu, dong)],
+                             ",".join(str(tenants.get(i, 0)) for i in range(N_TENANT))])
+    rent_period = write_rent(args.rent, out / "rent.csv", gus, getattr(args, "income_return", None))
     meta = {
         "built": date.today().isoformat(),
         "gus": sorted(gus),
         "categories": [[c, categories[c]] for c in codes],
+        "tenant_groups": [[key, name] for key, name, _codes in TENANT_GROUPS],
+        "harm_groups": [[key, name] for key, name, _codes in HARM_GROUPS],
+        # 구 안 건물들의 '반경 500m 안 업소 수' 사분위(아래 25%, 중간, 위 25%). 많고 적음을 견줄 때 씁니다.
+        "tenant_quartiles": {gu: [quartiles([t[i] for t in rows_]) for i in range(N_TENANT)]
+                             for gu, rows_ in sorted(near_by_gu.items())},
         "rent_period": rent_period,
         "asof": {"elevators": args.elevators_asof, "inspections": "2026년 상반기", "stores": args.stores_asof,
                  "stations": args.stations_asof, "ridership": f"{ride_period[:4]}년 {int(ride_period[4:])}월" if ride_period else ""},
@@ -428,9 +482,18 @@ def build(args) -> dict:
     return meta
 
 
-def write_rent(source: Path, target: Path, gus: set[str]) -> str:
+def quartiles(values: list[int]) -> list[int]:
+    """정렬해서 1/4, 1/2, 3/4 자리의 값."""
+    ordered = sorted(values)
+    return [ordered[(len(ordered) - 1) * k // 4] for k in (1, 2, 3)] if ordered else [0, 0, 0]
+
+
+def write_rent(source: Path, target: Path, gus: set[str], returns: Path | None = None) -> str:
     """KOSIS에서 옮겨 둔 표에서 대상 구의 상권만 골라 씁니다."""
     table = {r["area"]: r for r in csv.DictReader(open(source, encoding="utf-8-sig", newline=""))}
+    income = {}
+    if returns and Path(returns).exists():
+        income = {r["area"]: r["income_return"] for r in csv.DictReader(open(returns, encoding="utf-8-sig", newline=""))}
     period = next(iter(table.values()))["period"] if table else ""
     with open(target, "w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
@@ -441,7 +504,8 @@ def write_rent(source: Path, target: Path, gus: set[str]) -> str:
             for area in areas:
                 r = table.get(area)
                 if r:
-                    writer.writerow([gu, area, r["rent"], r["vacancy"], r["avg_floors"], r["avg_area"], r["sample"]])
+                    writer.writerow([gu, area, r["rent"], r["vacancy"], r["avg_floors"], r["avg_area"], r["sample"],
+                                     income.get(area, "")])
     return period
 
 
@@ -452,6 +516,7 @@ def main() -> None:
         p.add_argument(f"--{name}", type=Path, required=True)
     p.add_argument("--ridership", type=Path)
     p.add_argument("--rent", type=Path, default=ROOT / "research/official-stats/rent_vacancy_seoul_2026Q2.csv")
+    p.add_argument("--income-return", type=Path, default=ROOT / "research/official-stats/income_return_seoul_2026Q2.csv")
     p.add_argument("--out", type=Path, default=ROOT / "app/checkdata")
     p.add_argument("--elevators-asof", default="2026-06-30", help="승강기 설치 현황 기준일")
     p.add_argument("--stores-asof", default="2026년 9월", help="상가정보 기준 시점")
