@@ -47,7 +47,8 @@ ADMIN_PASSWORD=원하는비밀번호 uvicorn app.asgi:app --reload --port 8000
 | 경로 | 화면 |
 |---|---|
 | `/` | 첫 화면: 소개, 맡기실 수 있는 일(관리·수익 진단·공간 기획), 진행 방식, 비용, 하지 않는 일, 협력 업체 안내, 자주 묻는 질문 |
-| `/diagnosis` | 상담 신청 |
+| `/diagnosis` | 무료 1장 진단 신청. `/diagnosis?src=kakao`처럼 열면 유입 경로가 함께 저장됩니다 |
+| `/letter` | 우편 진단서를 받은 분이 들어오는 짧은 신청(건물 주소·성함·전화번호). 진단서의 QR이 `/letter?ref=번호`로 옵니다 |
 | `/partners` | 협력 업체 등록 |
 | `/privacy`, `/terms` | 개인정보처리방침, 이용 안내 |
 | `/admin` | 관리자: 상담 신청·협력 업체 관리, CSV 내보내기 |
@@ -64,7 +65,7 @@ ADMIN_PASSWORD=원하는비밀번호 uvicorn app.asgi:app --reload --port 8000
 | `pilot/` | [건물 건강진단 리포트](pilot/building-health-report-template.md), [케이스 스터디](pilot/case-study-template.md) | Month 2–3 |
 | `ops/` | [건물 대장 CSV](ops/buildings.csv), [민원·이슈 로그 CSV](ops/issue-log.csv), [액션 아이템 200개 CSV](ops/action-items.csv), [법정 점검 캘린더](ops/compliance-calendar.md), [카톡 문구](ops/kakao-templates.md), [월간 보고서](ops/monthly-report-template.md) | 파일럿부터 매일 |
 | `research/` | [원자료](research/README.md): 항목별 가격(조례·고시·시장 사례), 경쟁사 DART 재무 요약 | 숫자를 확인할 때 |
-| `tools/` | [`savings-calculator.xlsx`](tools/savings-calculator.xlsx): 고통 집계, 견적 비교, 절감액·수수료 계산, 24개월 사업계획과 VC 규모 역산. [`financial-model-36m.xlsx`](tools/financial-model-36m.xlsx): 36개월 월별 재무 모델 v1. [`financial-model-60m-v2.xlsx`](tools/financial-model-60m-v2.xlsx): 60개월 모델 v2(가치 과대평가, 기록용). [`financial-model-60m-v3.xlsx`](tools/financial-model-60m-v3.xlsx): v3 모델(점검관리 중심, 기록용). [`financial-model-60m-v4.xlsx`](tools/financial-model-60m-v4.xlsx): v4 모델. 점검관리·종합관리·인수·공사관리, 단위경제와 역산, 자금·지분, 근거 시트 | Week 2부터 |
+| `tools/` | [`savings-calculator.xlsx`](tools/savings-calculator.xlsx): 고통 집계, 견적 비교, 절감액·수수료 계산, 24개월 사업계획과 VC 규모 역산. [`financial-model-36m.xlsx`](tools/financial-model-36m.xlsx): 36개월 월별 재무 모델 v1. [`financial-model-60m-v2.xlsx`](tools/financial-model-60m-v2.xlsx): 60개월 모델 v2(가치 과대평가, 기록용). [`financial-model-60m-v3.xlsx`](tools/financial-model-60m-v3.xlsx): v3 모델(점검관리 중심, 기록용). [`financial-model-60m-v4.xlsx`](tools/financial-model-60m-v4.xlsx): v4 모델. 점검관리·종합관리·인수·공사관리, 단위경제와 역산, 자금·지분, 근거 시트. 진단서 도구: [`pick_expiring_targets.py`](tools/pick_expiring_targets.py)로 승강기 검사 유효기간이 곧 끝나는 건물을 공개 자료에서 고르고, [`make_diagnosis_sheets.py`](tools/make_diagnosis_sheets.py)로 건물마다 A4 1장 진단서(HTML·PDF)와 답장 문구를 만듭니다. 사용법은 각 파일 첫머리에 있습니다 | Week 2부터 |
 
 ## 노션으로 옮기기
 

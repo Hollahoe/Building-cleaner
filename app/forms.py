@@ -48,6 +48,10 @@ CONCERNS: tuple[str, ...] = (
 
 HONEYPOT_FIELD = "website"
 
+# 신청이 어디서 들어왔는지. 주소의 ?src= 값 → 관리자 화면에 보이는 이름.
+LEAD_SOURCES: dict[str, str] = {"mail": "우편", "kakao": "카톡"}
+_REF_RE = re.compile(r"[A-Z0-9-]{1,16}")
+
 Errors = dict[str, str]
 
 
@@ -155,6 +159,13 @@ def _contact_and_building(form: FormData, errors: Errors) -> dict[str, Any]:
     }
 
 
+def lead_source(src: str, ref: str = "") -> str:
+    """'우편 2612-0012'처럼 관리자가 읽을 유입 경로. 모르는 값은 버립니다."""
+    label = LEAD_SOURCES.get(src.strip().lower(), "")
+    ref = ref.strip().upper()
+    return f"{label} {ref}" if label and _REF_RE.fullmatch(ref) else label
+
+
 def _require_collect_consent(form: FormData, errors: Errors) -> None:
     if not _checked(form, "consent_collect"):
         errors["consent_collect"] = "개인정보 수집·이용에 동의해야 신청할 수 있습니다."
@@ -168,6 +179,29 @@ def validate_diagnosis(form: FormData) -> tuple[dict[str, Any], Errors]:
     data["monthly_cost"] = _money(form, "monthly_cost", "월 관리비", errors)
     concerns = [c for c in form.getlist("concerns") if c in CONCERNS]
     data["concerns"] = ", ".join(concerns)
+    # 우편·카톡 링크로 들어온 신청은 그 표시를 그대로 들고 다닙니다(오류로 다시 그릴 때도).
+    data["src"] = str(form.get("src") or "").strip().lower()[:10]
+    data["ref"] = str(form.get("ref") or "").strip().upper()[:16]
+    data["source"] = lead_source(data["src"], data["ref"])
+    _require_collect_consent(form, errors)
+    return data, errors
+
+
+def validate_letter(form: FormData) -> tuple[dict[str, Any], Errors]:
+    """우편 안내문을 받고 들어온 분의 짧은 신청. 건물 주소·성함·전화번호만 받습니다."""
+    errors: Errors = {}
+    ref = str(form.get("ref") or "").strip().upper()
+    if ref and not _REF_RE.fullmatch(ref):
+        errors["ref"] = "진단서 번호를 확인해 주세요. 모르시면 비워 두셔도 됩니다."
+    data: dict[str, Any] = {
+        "ref": ref,
+        "district": _text(form, "district", "건물 주소", errors, max_len=100, required=True),
+        "name": _text(form, "name", "성함", errors, max_len=30, required=True),
+        "phone": _phone(form, errors),
+        "building_type": "",  # 건물 유형은 여쭙지 않고 주소로 확인합니다.
+        "consent_marketing": 0,
+        "source": lead_source("mail", "" if "ref" in errors else ref),
+    }
     _require_collect_consent(form, errors)
     return data, errors
 

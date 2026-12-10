@@ -8,6 +8,7 @@
 {% if errors %}<p class="error-summary" role="alert">입력한 내용을 확인해 주세요.</p>{% endif %}
 <form method="post" action="/diagnosis" class="form" novalidate>
   {{ m.hidden_fields(csrf_field, csrf_token, honeypot) }}
+  {% if values.get('src') %}<input type="hidden" name="src" value="{{ values.get('src') }}"><input type="hidden" name="ref" value="{{ values.get('ref') or '' }}">{% endif %}
   {{ m.contact_and_building(values, errors, building_types) }}
   <fieldset>
     <legend>3. 건물 상황 (아시는 것만)</legend>

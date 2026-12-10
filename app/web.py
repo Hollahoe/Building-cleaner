@@ -90,7 +90,7 @@ def _failure_app(exc: BaseException) -> FastAPI:
 
     pages = {"/": "index.html", "/privacy": "privacy.html", "/terms": "terms.html"}
     # 신청·등록 화면은 저장이 안 되므로 안내문으로 보낸다.
-    notice = {"/diagnosis", "/partners", "/thanks"}
+    notice = {"/diagnosis", "/letter", "/partners", "/thanks"}
 
     @app.get("/{path:path}", response_class=HTMLResponse)
     def unavailable(request: Request, path: str = ""):
@@ -198,6 +198,8 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/partners", response_class=HTMLResponse)
     def partner_form(request: Request):
+        if storage_error:
+            return unavailable(request, storage_error)
         return render(request, "partners.html", {
             "values": {}, "errors": {}, "bulk_choices": forms.BULK_DISCOUNT_CHOICES,
         })
@@ -217,9 +219,13 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
         return RedirectResponse("/thanks?kind=partner", status_code=303)
 
     @app.get("/diagnosis", response_class=HTMLResponse)
-    def diagnosis_form(request: Request):
+    def diagnosis_form(request: Request, src: str = "", ref: str = ""):
+        # 신청서를 다 쓰고 나서야 '받을 수 없습니다'를 보게 하지 않습니다.
+        if storage_error:
+            return unavailable(request, storage_error)
         return render(request, "diagnosis.html", {
-            "values": {}, "errors": {}, "concerns": forms.CONCERNS, "selected": [],
+            "values": {"src": src[:10], "ref": ref[:16]}, "errors": {},
+            "concerns": forms.CONCERNS, "selected": [],
         })
 
     @app.post("/diagnosis", response_class=HTMLResponse)
@@ -234,6 +240,25 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
                 "values": data, "errors": errors, "concerns": forms.CONCERNS,
                 "selected": form.getlist("concerns"),
             }, status_code=400)
+        store().add_lead(data)
+        return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
+
+    # 우편 안내문(진단서)을 받은 분이 들어오는 짧은 화면. 진단서의 QR과 주소가 여기로 옵니다.
+    @app.get("/letter", response_class=HTMLResponse)
+    def letter_form(request: Request, ref: str = ""):
+        if storage_error:
+            return unavailable(request, storage_error)
+        return render(request, "letter.html", {"values": {"ref": ref[:16].upper()}, "errors": {}})
+
+    @app.post("/letter", response_class=HTMLResponse)
+    async def letter_submit(request: Request):
+        form = await request.form()
+        check_csrf(request, form)
+        if forms.is_spam(form):
+            return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
+        data, errors = forms.validate_letter(form)
+        if errors:
+            return render(request, "letter.html", {"values": data, "errors": errors}, status_code=400)
         store().add_lead(data)
         return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
 
@@ -318,12 +343,13 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/admin/export/leads.csv", dependencies=admin)
     def export_leads():
         header = ["id", "신청일시", "이름", "연락처", "건물 주소", "건물 유형", "연면적", "층수",
-                  "승강기", "월 관리비(원)", "고민 항목", "남긴 말", "소식 수신 동의", "상태", "메모"]
+                  "승강기", "월 관리비(원)", "고민 항목", "남긴 말", "소식 수신 동의", "상태", "메모",
+                  "유입 경로"]
         rows = [[
             r["id"], r["created_at"], r["name"], r["phone"], r["district"], r["building_type"],
             r["floor_area"], r["floors"],
             {1: "있음", 0: "없음"}.get(r["has_elevator"], ""), r["monthly_cost"], r["concerns"],
-            r["message"], yes_no(r["consent_marketing"]), r["status"], r["admin_memo"],
+            r["message"], yes_no(r["consent_marketing"]), r["status"], r["admin_memo"], r["source"],
         ] for r in store().list_leads()]
         return csv_response("leads.csv", header, rows)
 

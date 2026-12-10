@@ -4,10 +4,10 @@
 {% if not leads %}<p>아직 신청이 없습니다.</p>{% endif %}
 {% for l in leads %}
 <article class="admin-card" id="lead-{{ l.id }}">
-  <p class="card-meta">#{{ l.id }} · {{ l.created_at[:16].replace('T', ' ') }} · <strong>{{ l.status }}</strong></p>
+  <p class="card-meta">#{{ l.id }} · {{ l.created_at[:16].replace('T', ' ') }} · <strong>{{ l.status }}</strong>{% if l.source %} · 유입: {{ l.source }}{% endif %}</p>
   <h2>{{ l.name }} <a href="tel:{{ l.phone }}">{{ l.phone }}</a></h2>
   <dl class="facts">
-    <dt>건물</dt><dd>{{ l.district }} · {{ l.building_type }}{% if l.floor_area %} · {{ l.floor_area }}{% endif %}{% if l.floors %} · {{ l.floors }}층{% endif %}{% if l.has_elevator == 1 %} · 승강기 있음{% elif l.has_elevator == 0 %} · 승강기 없음{% endif %}</dd>
+    <dt>건물</dt><dd>{{ l.district }}{% if l.building_type %} · {{ l.building_type }}{% endif %}{% if l.floor_area %} · {{ l.floor_area }}{% endif %}{% if l.floors %} · {{ l.floors }}층{% endif %}{% if l.has_elevator == 1 %} · 승강기 있음{% elif l.has_elevator == 0 %} · 승강기 없음{% endif %}</dd>
     <dt>월 관리비</dt><dd>{{ l.monthly_cost | won }}</dd>
     <dt>고민 항목</dt><dd>{{ l.concerns or '-' }}</dd>
     <dt>남긴 말</dt><dd class="prewrap">{{ l.message or '-' }}</dd>
