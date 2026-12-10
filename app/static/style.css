@@ -189,3 +189,45 @@ textarea { min-height: 88px; }
 .inline-form { display: grid; gap: 6px; margin-top: 8px; }
 .inline-form label { font-weight: 600; font-size: 15px; }
 code { background: var(--bg-soft); padding: 1px 6px; border-radius: 4px; }
+
+/* 건물 건강검진(/check) */
+.check-search { margin: 20px 0 8px; }
+.check-search > label { display: block; font-weight: 700; font-size: 20px; margin-bottom: 6px; }
+.check-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.check-row input { flex: 1 1 240px; min-height: 60px; font-size: 20px; }
+.check-row .btn { flex: 0 0 auto; min-height: 60px; font-size: 20px; }
+@media (max-width: 480px) { .check-row .btn { flex: 1 1 100%; } }
+.choice-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.choice-list a { display: block; padding: 16px; border: 2px solid var(--line); border-radius: var(--radius); font-weight: 700; text-decoration: none; }
+.choice-list a span { display: block; font-weight: 500; color: var(--ink-soft); }
+.score-card { border: 3px solid var(--line); border-radius: 12px; padding: 18px; margin: 20px 0; background: var(--bg-soft); }
+.score-card h2 { margin-top: 0; }
+.score-card p { margin: 6px 0; }
+.score { font-size: 22px; }
+.score strong { font-size: 68px; line-height: 1; }
+.score em { font-style: normal; font-weight: 800; margin-left: 10px; font-size: 24px; }
+.grade-a { border-color: var(--good); } .grade-a .score { color: var(--good); }
+.grade-b { border-color: var(--brand); } .grade-b .score { color: var(--brand); }
+.grade-c { border-color: var(--warn); } .grade-c .score { color: var(--warn); }
+.grade-d { border-color: var(--error); } .grade-d .score { color: var(--error); }
+.check-items { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 12px; }
+.check-items li { border: 1px solid var(--line); border-left: 7px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.check-items p { margin: 4px 0; }
+.item-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.item-head strong { font-size: 20px; }
+.badge { font-weight: 800; font-size: 17px; white-space: nowrap; color: var(--ink-soft); }
+.state-ok { border-left-color: var(--good); } .state-ok .badge { color: var(--good); }
+.state-warn { border-left-color: var(--warn); } .state-warn .badge { color: var(--warn); }
+.state-bad { border-left-color: var(--error); } .state-bad .badge { color: var(--error); }
+.fact-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 12px 0; }
+.fact-card p { margin: 4px 0; }
+.fact-title { color: var(--ink-soft); font-weight: 700; }
+.fact-main { font-size: 25px; font-weight: 800; }
+.fact-main span { font-size: 18px; font-weight: 600; color: var(--ink-soft); margin-left: 8px; }
+.data.rent { font-size: 18px; }
+.data.rent td, .data.rent thead th + th { text-align: right; white-space: nowrap; }
+.data.rent small { font-weight: 500; color: var(--ink-soft); }
+.data.rent .total th, .data.rent .total td { font-weight: 800; border-top: 2px solid var(--ink-soft); }
+.cta-panel .btn-xl { width: 100%; }
+@media (min-width: 640px) { .cta-panel .btn-xl { width: auto; } }
+.sources { font-size: 16px; color: var(--ink-soft); }

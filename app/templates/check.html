@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}건물 건강검진 · {{ s.brand_name }}{% endblock %}
+{% block description %}건물 주소만 넣으면 입지·상권, 건물 건강검진 점수, 법정점검 위험을 바로 보여 드립니다. 무료이고 연락처를 묻지 않습니다.{% endblock %}
+{% block content %}
+{% macro search(value="") -%}
+<form method="get" action="/check" class="check-search" role="search">
+  <label for="q">건물 주소 또는 건물 이름</label>
+  <div class="check-row">
+    <input id="q" name="q" type="text" value="{{ value }}" placeholder="예: 월드컵로 212" maxlength="100" autocomplete="street-address" enterkeyhint="search" required>
+    <button class="btn btn-primary" type="submit">검진하기</button>
+  </div>
+  <p class="hint">도로명이든 번지든 괜찮습니다. 예: 성산동 370, 올림픽로 300</p>
+</form>
+{%- endmacro %}
+
+{% if not r %}
+<h1>우리 건물 건강검진</h1>
+<p class="lead">건물 주소만 넣으시면 <strong>입지·상권, 건물 건강검진 점수, 법정점검 위험</strong>을 바로 보여 드립니다. 무료이고, 연락처를 묻지 않습니다.</p>
+{{ search() }}
+<section aria-labelledby="what">
+  <h2 id="what">이런 것을 보여 드립니다</h2>
+  <ol class="steps">
+    <li><strong>입지·상권</strong><span>반경 300m·500m 안 업소 수와 업종, 가장 가까운 지하철역, 우리 구 상권의 임대료와 공실률.</span></li>
+    <li><strong>건물 건강검진 점수</strong><span>승강기 검사 유효기간과 최근 검사 결과, 승강기와 건물의 연식을 100점 만점으로 매깁니다.</span></li>
+    <li><strong>법정점검 위험</strong><span>승강기·소방·전기 점검에서 놓치면 벌금이나 과태료가 나오는 항목을 짚어 드립니다.</span></li>
+  </ol>
+  <p class="hint">지금은 {{ gus | join("·") }}의 건물을 볼 수 있습니다. 공공기관이 공개한 자료만 쓰며, 소유자 정보는 쓰지 않습니다.</p>
+</section>
+
+{% elif r.kind == "choices" %}
+<h1>어느 건물인가요?</h1>
+<p class="lead">“{{ r.query }}”에 맞는 건물이 여러 곳입니다. 주소를 눌러 주세요.</p>
+<ul class="choice-list">
+  {% for c in r.choices %}
+  <li><a href="/check?q={{ c.address | urlencode }}">{{ c.address }}{% if c.name %}<span>{{ c.name }}</span>{% endif %}</a></li>
+  {% endfor %}
+</ul>
+{% if r.more %}<p class="hint">더 있습니다. 동 이름이나 주소를 함께 적어 주시면 바로 찾습니다.</p>{% endif %}
+{{ search(r.query) }}
+
+{% elif r.kind == "none" %}
+<h1>건물을 찾지 못했습니다</h1>
+<p class="lead">“{{ r.query }}”로는 찾지 못했습니다. 지금은 {{ gus | join("·") }}의 건물만 볼 수 있습니다.</p>
+{{ search(r.query) }}
+<section class="panel">
+  <h2>주소를 남겨 주시면 직접 확인해 드립니다</h2>
+  <p>다른 지역이거나 주소 표기가 달라 찾지 못한 경우에도, 저희가 직접 살펴보고 A4 1장으로 정리해 드립니다.</p>
+  {% if storage_ok %}<a class="btn btn-primary btn-xl" href="/diagnosis?src=check&amp;q={{ r.query | urlencode }}">무료 현장 진단 신청</a>
+  {% elif s.contact_phone %}<p class="big-phone"><a href="tel:{{ s.contact_phone }}">{{ s.contact_phone }}</a></p>{% endif %}
+</section>
+
+{% else %}
+{% set h = r.health %}{% set loc = r.location %}
+<p class="eyebrow">건물 건강검진 결과</p>
+<h1>{{ r.address }}</h1>
+<p class="hint">{% if r.name %}{{ r.name }} · {% endif %}{% if r.use %}{{ r.use }}{% endif %}{% if r.floors %} · 승강기 운행 지상 {{ r.floors }}층{% endif %}{% if r.kind == "area" %}이 주소의 건물은 자료에서 찾지 못해, 동네 통계로 대신 보여 드립니다.{% endif %}</p>
+
+<section class="score-card grade-{{ (h.grade or 'none') | lower }}" aria-labelledby="score-h">
+  <h2 id="score-h">건물 건강검진 점수</h2>
+  {% if h.score is not none %}
+  <p class="score"><strong>{{ h.score }}</strong><span>점</span> <em>{{ h.grade }}등급 · {{ h.word }}</em></p>
+  <p>여섯 항목 중 <strong>확인된 {{ h.confirmed }}개 항목</strong>으로 매긴 점수입니다. 확인하지 못한 항목은 점수에 넣지 않았습니다.</p>
+  {% else %}
+  <p class="score"><em>점수를 내지 않았습니다</em></p>
+  <p>{% if not h.has_elevator_data %}공개 자료에 이 주소의 승강기가 없습니다. 승강기가 없는 건물이거나, 주소 표기가 달라 찾지 못했을 수 있습니다. {% endif %}{% if h.can_score %}확인된 항목이 적어 점수를 매기면 오히려 틀릴 수 있습니다. 아래 질문에 답하시거나, 무료 현장 진단을 신청해 주세요.{% else %}공개 자료로 확인되는 항목이 적어 점수를 매기지 않습니다. 무료 현장 진단을 신청하시면 직접 확인해 드립니다.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="items-h">
+  <h2 id="items-h">항목별 결과</h2>
+  <ul class="check-items">
+    {% for it in h["items"] %}
+    <li class="state-{{ it.state }}">
+      <div class="item-head"><strong>{{ it.label }}</strong>
+        <span class="badge">{% if it.points is none %}확인 필요{% else %}{{ it.points }} / {{ it.max }}점{% endif %}</span></div>
+      <p>{{ it.text }}</p>
+      {% if it.note %}<p class="hint">{{ it.note }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+
+  <form method="get" action="/check" class="form panel" id="ask">
+    <h3>{% if h.can_score %}아시는 것만 답해 주시면 점수가 더 정확해집니다{% else %}아시는 것만 답해 주시면 신청서에 함께 적어 드립니다{% endif %}</h3>
+    <input type="hidden" name="q" value="{{ r.address if r.kind == 'building' else r.query }}">
+    {% set questions = [("fire", r.fire, "최근 1년 안에 소방 점검을 하고, 결과를 소방서에 내셨습니까?"), ("elec", r.electric, "최근 1년 안에 전기 안전점검을 받으셨습니까?")] %}
+    {% if h.facts.stale %}{% set questions = [("lift", r.lift, "자료에 적힌 만료일(" ~ h.facts.expiry ~ ") 뒤에 승강기 정기검사를 받으셨습니까?")] + questions %}{% endif %}
+    {% for key, value, question in questions %}
+    <div class="field">
+      <span class="label">{{ question }}</span>
+      <div class="choices">
+        <label class="check"><input type="radio" name="{{ key }}" value="y"{% if value == "y" %} checked{% endif %}> 예</label>
+        <label class="check"><input type="radio" name="{{ key }}" value="n"{% if value == "n" %} checked{% endif %}> 아니오</label>
+        <label class="check"><input type="radio" name="{{ key }}" value=""{% if not value %} checked{% endif %}> 모르겠음</label>
+      </div>
+    </div>
+    {% endfor %}
+    <button class="btn btn-ghost" type="submit">점수 다시 보기</button>
+  </form>
+</section>
+
+<section aria-labelledby="loc-h">
+  <h2 id="loc-h">입지·상권</h2>
+  {% if loc.station %}
+  <div class="fact-card">
+    <p class="fact-title">가장 가까운 지하철역</p>
+    <p class="fact-main">{{ loc.station.name }}역 <span>직선거리 {{ "{:,}".format(loc.station.distance) }}m</span></p>
+    <p>{% if loc.station.lines %}{{ loc.station.lines }} · {% endif %}{% if loc.station.near %}역에서 500m 안쪽입니다.{% else %}역에서 500m를 넘습니다.{% endif %}
+      {% if loc.station.riders %}이 역을 타고 내리는 사람은 하루 평균 약 {{ "{:,}".format((loc.station.riders / 100) | round | int * 100) }}명입니다({{ loc.asof.ridership }}, 교통카드 기준).{% endif %}</p>
+  </div>
+  {% endif %}
+  {% if loc.radius %}
+  <div class="fact-card">
+    <p class="fact-title">주변 업소</p>
+    <p class="fact-main">반경 300m 안 {{ "{:,}".format(loc.total300) }}곳 <span>500m 안 {{ "{:,}".format(loc.total500) }}곳</span></p>
+    {% if loc.top300 %}
+    <p>300m 안에서 많은 업종: {% for name, n in loc.top300 %}{{ name }} {{ "{:,}".format(n) }}곳{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+  </div>
+  {% elif loc.fallback %}
+  <div class="fact-card">
+    <p class="fact-title">{{ loc.fallback.label }} 통계 ({{ loc.fallback.level }} 단위)</p>
+    <p class="fact-main">업소 {{ "{:,}".format(loc.fallback.total) }}곳</p>
+    {% if loc.fallback.top %}<p>많은 업종: {% for name, n in loc.fallback.top %}{{ name }} {{ "{:,}".format(n) }}곳{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if loc.fallback.buildings %}<p>승강기가 있는 근린생활시설 건물은 {{ "{:,}".format(loc.fallback.buildings) }}곳이고, 그중 {{ "{:,}".format(loc.fallback.old15) }}곳은 승강기를 설치한 지 15년이 넘었습니다.</p>{% endif %}
+    <p class="hint">건물의 정확한 위치를 찾지 못해 반경 통계 대신 {{ loc.fallback.level }} 전체 통계를 보여 드립니다.</p>
+  </div>
+  {% endif %}
+  {% if loc.rent.rows %}
+  <div class="fact-card">
+    <p class="fact-title">우리 구 상권의 임대료와 공실률</p>
+    <div class="table-scroll">
+      <table class="data rent">
+        <thead><tr><th scope="col">상권</th><th scope="col">임대료<br><small>㎡당 월</small></th><th scope="col">공실률</th></tr></thead>
+        <tbody>
+          {% for row in loc.rent.rows %}<tr><th scope="row">{{ row.area }}</th><td>{{ "{:,.0f}".format(row.rent | float * 1000) }}원</td><td>{{ row.vacancy }}%</td></tr>{% endfor %}
+          {% if loc.rent.seoul %}<tr class="total"><th scope="row">서울 전체</th><td>{{ "{:,.0f}".format(loc.rent.seoul.rent | float * 1000) }}원</td><td>{{ loc.rent.seoul.vacancy }}%</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">한국부동산원 상업용부동산 임대동향조사 {{ loc.rent.period }}, 중대형 상가(3층 이상이거나 연면적 330㎡를 넘는 일반 상가 건물) 기준입니다. 건물이 어느 상권에 드는지는 가리지 않고, 구에 걸친 상권을 모두 적었습니다. 실제 임대료는 층과 면적에 따라 다릅니다.</p>
+  </div>
+  {% endif %}
+  <p class="hint">넣지 못한 것: 거리 유동인구(인증키가 필요한 자료라 역 승하차 인원으로 대신했습니다), 관리비(건물 단위로 공개된 통계가 없습니다).</p>
+</section>
+
+<section aria-labelledby="risk-h">
+  <h2 id="risk-h">법정점검 위험</h2>
+  <ul class="check-items">
+    {% for risk in r.risks %}
+    <li class="state-{{ {'soon': 'bad', 'bad': 'bad', 'check': 'warn', 'info': 'ok'}[risk.level] }}">
+      <div class="item-head"><strong>{{ risk.title }}</strong>
+        <span class="badge">{{ {'soon': '서두르세요', 'bad': '확인 필요', 'check': '확인 필요', 'info': '알아 두세요'}[risk.level] }}</span></div>
+      <p>{{ risk.text }}</p>
+      <p class="hint">{{ risk.law }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if r.edge %}
+  <h3>임대 경쟁력</h3>
+  <ul class="plain">{% for line in r.edge %}<li>{{ line }}</li>{% endfor %}</ul>
+  <p class="hint">임대료 계산은 통계의 ㎡당 월 임대료에 100㎡를 곱한 것으로, 이 건물의 실제 임대료가 아닙니다.</p>
+  {% endif %}
+</section>
+
+<section class="panel cta-panel" aria-labelledby="cta-h">
+  <h2 id="cta-h">이 결과를 받아 두세요</h2>
+  {% if storage_ok %}
+  <p>이 진단표를 정리해 카톡이나 PDF로 보내 드립니다. 현장에서 소방·전기까지 직접 확인해 드리는 진단도 무료입니다.</p>
+  <div class="cta-row">
+    <a class="btn btn-primary btn-xl" href="/diagnosis?{{ cta_query }}&amp;want=report">이 진단표 카톡/PDF로 받기</a>
+    <a class="btn btn-ghost btn-xl" href="/diagnosis?{{ cta_query }}&amp;want=visit">무료 현장 진단 신청</a>
+  </div>
+  <p class="hint">건물 주소와 이 진단 요약이 신청서에 미리 적혀 있습니다. 신청만으로 계약되지 않습니다.</p>
+  {% else %}
+  <p>지금은 온라인 신청을 받을 수 없습니다.{% if s.contact_phone %} 전화로 말씀해 주시면 이 결과를 정리해 보내 드립니다.{% else %} 잠시 뒤에 다시 들러 주세요.{% endif %}</p>
+  {% if s.contact_phone %}<p class="big-phone"><a href="tel:{{ s.contact_phone }}">{{ s.contact_phone }}</a></p>{% endif %}
+  {% endif %}
+</section>
+
+<section aria-labelledby="src-h">
+  <h2 id="src-h">어떤 자료로 봤나요</h2>
+  <ul class="plain sources">
+    <li>승강기: 한국승강기안전공단 승강기 설치 현황({{ loc.asof.elevators }} 기준), 승강기 검사 결과({{ loc.asof.inspections }}). 1년에 한 번 갱신되는 자료라 그 뒤의 검사는 반영되지 않았습니다.</li>
+    <li>업소: 소상공인시장진흥공단 상가(상권)정보({{ loc.asof.stores }}).</li>
+    <li>지하철: 국가철도공단 역사 정보({{ loc.asof.stations }}), 서울시 지하철 호선별 역별 승하차 인원({{ loc.asof.ridership }}).</li>
+    <li>임대료·공실률: 한국부동산원 상업용부동산 임대동향조사({{ loc.rent.period }}, 통계청 KOSIS).</li>
+    <li>법령은 {{ r.law_checked }}에 국가법령정보센터 원문으로 확인했습니다. 과태료와 벌금은 관할 기관이 판단합니다.</li>
+    <li>점수 기준은 {{ s.brand_name }}이 정한 것으로 법정 기준이 아닙니다. 입력하신 주소는 결과를 보여 드리는 데만 쓰고 신청 기록에 저장하지 않습니다. 서버 접속 기록에는 조회한 주소가 일정 기간 남을 수 있습니다.</li>
+  </ul>
+  {{ search() }}
+</section>
+{% endif %}
+{% endblock %}

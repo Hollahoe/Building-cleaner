@@ -7,6 +7,7 @@ import io
 import sqlite3
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -14,7 +15,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import forms
+from . import check, forms
 from .config import DATABASE_URL_MISSING, Settings, load_settings
 from .db import LEAD_STATUSES, PARTNER_STATUSES, Repo
 from .security import (
@@ -60,6 +61,27 @@ def describe_storage_error(exc: BaseException) -> str:
     )
 
 
+def check_context(settings: Settings, q: str, fire: str, elec: str, lift: str, storage_ok: bool) -> dict[str, Any]:
+    """건물 자가진단 화면에 넘길 값. 가공해 둔 공공 자료만 읽고 저장소는 쓰지 않습니다."""
+    data = check.load(settings.check_data_dir)
+    result = check.diagnose(data, q, fire=fire, electric=elec, lift=lift) if q.strip() else None
+    cta = {"src": "check"}
+    if result:
+        cta["q"] = result["address"] if result["kind"] == "building" else result["query"]
+        cta.update({k: result[v] for k, v in (("fire", "fire"), ("elec", "electric"), ("lift", "lift")) if result[v]})
+    return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "cta_query": urlencode(cta)}
+
+
+def check_prefill(settings: Settings, q: str, want: str, fire: str, elec: str, lift: str) -> dict[str, str]:
+    """자가진단에서 넘어온 신청서에 건물 주소와 진단 요약을 미리 적어 둡니다."""
+    result = check.diagnose(check.load(settings.check_data_dir), q, fire=fire, electric=elec, lift=lift)
+    found = result["kind"] == "building"
+    address = result["address"] if found else result["query"]
+    summary = result["summary"] if found else f"[자가진단] {address} · 공개 자료에서 건물을 찾지 못함"
+    ask = {"report": "이 진단표를 카톡이나 PDF로 받고 싶습니다.", "visit": "무료 현장 진단을 받고 싶습니다."}.get(want, "")
+    return {"district": address[:100], "message": "\n".join(filter(None, (ask, summary)))}
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """앱을 만듭니다. 만드는 도중에 무엇이 실패해도 예외를 밖으로 보내지 않습니다.
 
@@ -91,6 +113,13 @@ def _failure_app(exc: BaseException) -> FastAPI:
     pages = {"/": "index.html", "/privacy": "privacy.html", "/terms": "terms.html"}
     # 신청·등록 화면은 저장이 안 되므로 안내문으로 보낸다.
     notice = {"/diagnosis", "/letter", "/partners", "/thanks"}
+
+    if templates is not None:
+        # 건물 자가진단은 저장소를 쓰지 않으므로 이 상태에서도 그대로 보여 줍니다.
+        @app.get("/check", response_class=HTMLResponse)
+        def building_check(request: Request, q: str = "", fire: str = "", elec: str = "", lift: str = ""):
+            ctx = check_context(settings, q, fire, elec, lift, storage_ok=False)
+            return templates.TemplateResponse(request, "check.html", {"s": settings, **ctx})
 
     @app.get("/{path:path}", response_class=HTMLResponse)
     def unavailable(request: Request, path: str = ""):
@@ -196,6 +225,11 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
     def home(request: Request):
         return render(request, "index.html")
 
+    # 건물 자가진단. 주소만 받아 공공 자료로 바로 결과를 보여 줍니다(저장소를 쓰지 않습니다).
+    @app.get("/check", response_class=HTMLResponse)
+    def building_check(request: Request, q: str = "", fire: str = "", elec: str = "", lift: str = ""):
+        return render(request, "check.html", check_context(settings, q, fire, elec, lift, not storage_error))
+
     @app.get("/partners", response_class=HTMLResponse)
     def partner_form(request: Request):
         if storage_error:
@@ -219,13 +253,16 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
         return RedirectResponse("/thanks?kind=partner", status_code=303)
 
     @app.get("/diagnosis", response_class=HTMLResponse)
-    def diagnosis_form(request: Request, src: str = "", ref: str = ""):
+    def diagnosis_form(request: Request, src: str = "", ref: str = "", q: str = "", want: str = "",
+                       fire: str = "", elec: str = "", lift: str = ""):
         # 신청서를 다 쓰고 나서야 '받을 수 없습니다'를 보게 하지 않습니다.
         if storage_error:
             return unavailable(request, storage_error)
+        values = {"src": src[:10], "ref": ref[:16]}
+        if src == "check" and q.strip():
+            values.update(check_prefill(settings, q, want, fire, elec, lift))
         return render(request, "diagnosis.html", {
-            "values": {"src": src[:10], "ref": ref[:16]}, "errors": {},
-            "concerns": forms.CONCERNS, "selected": [],
+            "values": values, "errors": {}, "concerns": forms.CONCERNS, "selected": [],
         })
 
     @app.post("/diagnosis", response_class=HTMLResponse)

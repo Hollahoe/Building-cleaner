@@ -28,6 +28,8 @@ class Settings:
     # 저장소를 쓸 수 없을 때 그 이유. 비어 있으면 정상입니다.
     # 앱은 이 값이 있어도 기동하고, 저장이 필요한 화면에서만 안내문을 보여 줍니다.
     storage_error: str = ""
+    # 건물 자가진단(/check)이 읽는 자료 폴더. 비어 있으면 앱에 들어 있는 app/checkdata 를 씁니다.
+    check_data_dir: str = ""
 
 
 DATABASE_URL_MISSING = (

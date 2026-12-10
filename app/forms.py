@@ -49,7 +49,7 @@ CONCERNS: tuple[str, ...] = (
 HONEYPOT_FIELD = "website"
 
 # 신청이 어디서 들어왔는지. 주소의 ?src= 값 → 관리자 화면에 보이는 이름.
-LEAD_SOURCES: dict[str, str] = {"mail": "우편", "kakao": "카톡"}
+LEAD_SOURCES: dict[str, str] = {"mail": "우편", "kakao": "카톡", "check": "자가진단"}
 _REF_RE = re.compile(r"[A-Z0-9-]{1,16}")
 
 Errors = dict[str, str]

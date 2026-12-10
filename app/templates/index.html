@@ -4,6 +4,14 @@
   <p class="eyebrow">{{ s.service_area }} 꼬마빌딩 건물주님께</p>
   <h1>승강기·소방·전기 점검,<br>언제 끝나는지 아세요?</h1>
   <p class="lead"><strong>법정점검 만료일과 과태료 위험을 A4 1장</strong>으로 정리해 무료로 보내 드립니다. 건물 주소와 연락처만 남겨 주세요.</p>
+  <form method="get" action="/check" class="check-search" role="search">
+    <label for="q">먼저 우리 건물부터 확인해 보세요</label>
+    <div class="check-row">
+      <input id="q" name="q" type="text" placeholder="건물 주소. 예: 월드컵로 212" maxlength="100" autocomplete="street-address" enterkeyhint="search" required>
+      <button class="btn btn-primary" type="submit">건강검진 하기</button>
+    </div>
+    <p class="hint">주소만 넣으면 입지·상권, 건물 건강검진 점수, 법정점검 위험이 바로 나옵니다. 연락처는 묻지 않습니다. <a href="/check">자세히 보기</a></p>
+  </form>
   <div class="cta-row">
     <a class="btn btn-primary btn-xl" href="/diagnosis">무료 1장 진단 신청</a>
   </div>
