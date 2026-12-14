@@ -252,6 +252,9 @@ def test_tenant_page_works_without_storage(settings, tenant_dir):
     res = client.get("/check/tenant", params={"q": "가나로 10", "cat": "clinic", **SIM})
     assert res.status_code == 200 and "2억 5,450만 원" in res.text
     assert "지금은 온라인 신청을 받을 수 없습니다" in res.text and "/diagnosis?" not in res.text
+    # 신청이 막혀도 프로그램 설명과 법적 안전선은 그대로 보여 준다.
+    assert "병원 유치·개원 토탈 프로그램" in res.text and "개원 준비 의사" in res.text
+    assert "중개·알선하지 않습니다" in res.text
     assert "DATABASE_URL" not in res.text
 
 
