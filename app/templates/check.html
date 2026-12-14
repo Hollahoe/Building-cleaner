@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block title %}건물 건강검진 · {{ s.brand_name }}{% endblock %}
 {% block description %}건물 주소만 넣으면 입지·상권, 건물 건강검진 점수, 법정점검 위험을 바로 보여 드립니다. 무료이고 연락처를 묻지 않습니다.{% endblock %}
 {% block content %}
@@ -17,6 +18,7 @@
 <h1>우리 건물 건강검진</h1>
 <p class="lead">건물 주소만 넣으시면 <strong>입지·상권, 건물 건강검진 점수, 법정점검 위험</strong>을 바로 보여 드립니다. 무료이고, 연락처를 묻지 않습니다.</p>
 {{ search() }}
+{{ m.examples() }}
 <section aria-labelledby="what">
   <h2 id="what">이런 것을 보여 드립니다</h2>
   <ol class="steps">
@@ -46,7 +48,7 @@
   <h2>주소를 남겨 주시면 직접 확인해 드립니다</h2>
   <p>다른 지역이거나 주소 표기가 달라 찾지 못한 경우에도, 저희가 직접 살펴보고 A4 1장으로 정리해 드립니다.</p>
   {% if storage_ok %}<a class="btn btn-primary btn-xl" href="/diagnosis?src=check&amp;q={{ r.query | urlencode }}">무료 현장 진단 신청</a>
-  {% elif s.contact_phone %}<p class="big-phone"><a href="tel:{{ s.contact_phone }}">{{ s.contact_phone }}</a></p>{% endif %}
+  {% else %}{{ m.direct_contact(s, mailto_plain, "진단서") }}{% endif %}
 </section>
 
 {% else %}
@@ -182,10 +184,11 @@
   </div>
   <p class="hint">건물 주소와 이 진단 요약이 신청서에 미리 적혀 있습니다. 신청만으로 계약되지 않습니다.</p>
   {% else %}
-  <p>지금은 온라인 신청을 받을 수 없습니다.{% if s.contact_phone %} 전화로 말씀해 주시면 이 결과를 정리해 보내 드립니다.{% else %} 잠시 뒤에 다시 들러 주세요.{% endif %}</p>
-  {% if s.contact_phone %}<p class="big-phone"><a href="tel:{{ s.contact_phone }}">{{ s.contact_phone }}</a></p>{% endif %}
+  <p>지금은 온라인 신청을 받을 수 없습니다.{% if s.kakao_url or s.contact_phone or mailto %} 대신 아래 길로 바로 연락 주시면 이 진단서를 정리해 보내 드립니다.{% else %} 아래에 이 건물의 진단 요약을 복사해 둘 수 있게 정리해 두었습니다.{% endif %}</p>
+  {{ m.direct_contact(s, mailto, "진단서") }}
   {% endif %}
 </section>
+{% if not storage_ok %}{{ m.copy_box(copy_text) }}{% endif %}
 
 <section aria-labelledby="src-h">
   <h2 id="src-h">어떤 자료로 봤나요</h2>
