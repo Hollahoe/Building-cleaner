@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
 <section class="hero">
   <p class="eyebrow">{{ s.service_area }} 꼬마빌딩 건물주님께</p>
@@ -12,6 +13,7 @@
     </div>
     <p class="hint">주소만 넣으면 입지·상권, 건물 건강검진 점수, 법정점검 위험이 바로 나옵니다. 연락처는 묻지 않습니다. <a href="/check">자세히 보기</a></p>
   </form>
+  {{ m.examples() }}
   <div class="cta-row">
     <a class="btn btn-primary btn-xl" href="/diagnosis">무료 1장 진단 신청</a>
   </div>

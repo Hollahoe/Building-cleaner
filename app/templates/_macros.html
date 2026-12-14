@@ -85,3 +85,31 @@
   <label class="check"><input type="checkbox" name="consent_marketing"{% if values.get('consent_marketing') %} checked{% endif %}> 소식을 받겠습니다</label>
 </div>
 {%- endmacro %}
+
+{# 온라인 신청을 받을 수 없을 때 바로 눌러 이어지는 길. 설정된 창구만 보여 줍니다. #}
+{% macro direct_contact(s, mailto="", ask="진단서") -%}
+{% if s.kakao_url or s.contact_phone or mailto %}
+<div class="contact-choices">
+  {% if s.kakao_url %}<a class="btn btn-primary btn-xl" href="{{ s.kakao_url }}" rel="noopener">카톡으로 {{ ask }} 받기</a>{% endif %}
+  {% if s.contact_phone %}<a class="btn btn-ghost btn-xl" href="tel:{{ s.contact_phone }}">전화 문의</a>{% endif %}
+  {% if mailto %}<a class="btn btn-ghost btn-xl" href="{{ mailto }}">이메일로 진단 요약 보내기</a>{% endif %}
+</div>
+{% if s.contact_phone %}<p class="hint">전화 {{ s.contact_phone }}</p>{% endif %}
+{% endif %}
+{%- endmacro %}
+
+{# 자바스크립트 없이(CSP script-src 'none') 한 번에 골라 복사하는 진단 요약 상자. #}
+{% macro copy_box(text, title="진단 요약 복사", hint="아래 칸을 한 번 누르면 전체가 선택됩니다. 복사해서 카톡·문자·메일로 보내 주시면 그대로 확인해 드립니다.") -%}
+{% if text %}
+<section class="copy-box" aria-labelledby="copy-h">
+  <h2 id="copy-h">{{ title }}</h2>
+  <p class="hint">{{ hint }}</p>
+  <textarea class="copy-area" readonly rows="9" aria-label="{{ title }}">{{ text }}</textarea>
+</section>
+{% endif %}
+{%- endmacro %}
+
+{# 주소를 모르고 들어온 방문자를 1충으로 체험시키는 예시 링크. #}
+{% macro examples() -%}
+<p class="examples">주소가 바로 떠오르지 않아도 됩니다. <a href="/check?q=%EC%9B%94%EB%93%9C%EC%BB%B5%EB%A1%9C+212">예시 바로 보기: 마포구 월드컵로 212</a> · <a href="/check/tenant?q=%EC%9B%94%EB%93%9C%EC%BB%B5%EB%A1%9C+212&amp;cat=clinic">병·의원 입점 시뮬레이터 보기</a></p>
+{%- endmacro %}

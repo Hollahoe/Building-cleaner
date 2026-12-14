@@ -244,3 +244,14 @@ code { background: var(--bg-soft); padding: 1px 6px; border-radius: 4px; }
 .unit { font-weight: 500; color: var(--ink-soft); }
 .score strong.sim-number { font-size: 40px; }
 @media (max-width: 480px) { .score strong.sim-number { font-size: 32px; } }
+
+/* 온라인 신청을 받을 수 없을 때: 바로 연락할 창구와 복사용 진단 요약 */
+.contact-choices { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 4px; }
+.examples { margin: 6px 0 4px; font-size: 17px; color: var(--ink-soft); }
+.examples a { font-weight: 700; }
+.copy-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 24px 0; background: var(--bg-soft); }
+.copy-box h2 { margin-top: 0; font-size: 21px; }
+.copy-area {
+  min-height: 240px; font-size: 16px; line-height: 1.55; white-space: pre-wrap; resize: vertical;
+  background: var(--bg); -webkit-user-select: all; user-select: all;
+}

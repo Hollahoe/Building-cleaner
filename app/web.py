@@ -7,7 +7,7 @@ import io
 import sqlite3
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -61,6 +61,58 @@ def describe_storage_error(exc: BaseException) -> str:
     )
 
 
+def contact_mailto(settings: Settings, subject: str, body: str) -> str:
+    """이메일 앱을 열어 그대로 보낼 수 있는 mailto 주소. 연락 이메일이 없으면 빈 글자."""
+    email = settings.contact_email.strip()
+    if not email:
+        return ""
+    # mailto의 본문은 %20과 %0A로 인코딩합니다('+'는 메일 앱에 따라 글자 그대로 보입니다).
+    return f"mailto:{email}?subject={quote(subject, safe='')}&body={quote(body, safe='')}"
+
+
+COPY_FOOTNOTE = "공개 자료(승강기·상가·지하철·임대료 통계)로 만든 참고 요약이며, 법정 판정이 아닙니다."
+
+
+def check_copy_text(settings: Settings, result: dict[str, Any] | None) -> str:
+    """결과 화면에서 한 번에 복사해 카톡·문자로 보낼 수 있는 진단 요약."""
+    if not result or result.get("kind") not in ("building", "area"):
+        return ""
+    health = result["health"]
+    facts = health["facts"]
+    lines = [f"[{settings.brand_name}] 건물 진단 요약", f"건물 주소: {result['address']}"]
+    if health["score"] is not None:
+        lines.append(f"건강검진 점수: {health['score']}점 · {health['grade']}등급({health['word']}) "
+                     f"· 공개 자료로 확인된 {health['confirmed']}개 항목 기준")
+    else:
+        lines.append("건강검진 점수: 공개 자료로 확인된 항목이 적어 내지 않음 · 현장 확인 필요")
+    if facts.get("expiry"):
+        days = facts.get("days_left")
+        when = f"{days}일 남음" if days is not None and days >= 0 else "자료상 이미 지남, 검사 여부 확인 필요"
+        lines.append(f"승강기 검사 만료일: {facts['expiry']:%Y-%m-%d} ({when})")
+    urgent = [risk["title"] for risk in result["risks"] if risk["level"] in ("soon", "bad")]
+    lines.append("법정점검 위험: " + (" / ".join(urgent) if urgent else "만료됐거나 곪 만료되는 항목은 없음"))
+    checks = [risk["title"] for risk in result["risks"] if risk["level"] == "check"]
+    if checks:
+        lines.append("확인 필요: " + ", ".join(checks))
+    location = result["location"]
+    if location.get("top300"):
+        lines.append("반경 300m 많은 업종: " + ", ".join(f"{name} {n}곳" for name, n in location["top300"][:3]))
+    if location.get("station"):
+        station = location["station"]
+        lines.append(f"가까운 지하철역: {station['name']}역 {station['distance']:,}m")
+    lines.append(COPY_FOOTNOTE)
+    return "\n".join(lines)
+
+
+def tenant_copy_text(settings: Settings, result: dict[str, Any] | None) -> str:
+    """입점 분석 화면에서 한 번에 복사할 수 있는 요약(신청서에 적히는 줄과 같은 내용)."""
+    if not result or result.get("kind") not in ("building", "area") or not result.get("tenant"):
+        return ""
+    lines = [f"[{settings.brand_name}] 입점 분석 요약", f"건물 주소: {result['address']}", *tenant.summary_lines(result)]
+    lines.append("공개 자료와 건물주님이 적어 주신 숫자로 만든 참고 요약이며, 인허가 판정이 아닙니다.")
+    return "\n".join(lines)
+
+
 def check_context(settings: Settings, q: str, fire: str, elec: str, lift: str, storage_ok: bool) -> dict[str, Any]:
     """건물 자가진단 화면에 넘길 값. 가공해 둔 공공 자료만 읽고 저장소는 쓰지 않습니다."""
     data = check.load(settings.check_data_dir)
@@ -69,9 +121,17 @@ def check_context(settings: Settings, q: str, fire: str, elec: str, lift: str, s
     if result:
         cta["q"] = result["address"] if result["kind"] == "building" else result["query"]
         cta.update({k: result[v] for k, v in (("fire", "fire"), ("elec", "electric"), ("lift", "lift")) if result[v]})
+    copy_text = check_copy_text(settings, result)
+    address = result["address"] if copy_text else ""
     return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "cta_query": urlencode(cta),
             "tenant_categories": tenant.CATEGORIES,
-            "keep_query": urlencode({k: v for k, v in cta.items() if k != "src"})}
+            "keep_query": urlencode({k: v for k, v in cta.items() if k != "src"}),
+            "copy_text": copy_text,
+            "mailto": contact_mailto(settings, f"[{settings.brand_name}] 건물 진단 문의" + (f" — {address}" if address else ""),
+                                     (copy_text + "\n\n" if copy_text else "")
+                                     + "위 진단 요약을 받아 정리해 주시면 감사하겠습니다.\n연락받으실 번호: "),
+            "mailto_plain": contact_mailto(settings, f"[{settings.brand_name}] 건물 진단 문의",
+                                           "안녕하세요. 건물 진단을 요청드립니다.\n건물 주소: \n연락받으실 번호: ")}
 
 
 def tenant_context(settings: Settings, params: Any, storage_ok: bool) -> dict[str, Any]:
@@ -91,8 +151,17 @@ def tenant_context(settings: Settings, params: Any, storage_ok: bool) -> dict[st
         sim = result["tenant"]["sim"]
         if sim["done"]:
             cta.update({k: v for k, v in sim["values"].items() if v})
+    copy_text = tenant_copy_text(settings, result)
+    address = result["address"] if copy_text else ""
+    label = result["tenant"]["label"] if copy_text else "업종 입점"
     return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "tenant_categories": tenant.CATEGORIES, "won": tenant.won,
-            "keep": keep, "keep_query": urlencode(keep), "cta_query": urlencode(cta)}
+            "keep": keep, "keep_query": urlencode(keep), "cta_query": urlencode(cta),
+            "copy_text": copy_text,
+            "mailto": contact_mailto(settings, f"[{settings.brand_name}] {label} 입점 진단 문의" + (f" — {address}" if address else ""),
+                                     (copy_text + "\n\n" if copy_text else "")
+                                     + "위 요약을 받아 입점 준비 진단을 정리해 주시면 감사하겠습니다.\n연락받으실 번호: "),
+            "mailto_plain": contact_mailto(settings, f"[{settings.brand_name}] 건물 진단 문의",
+                                           "안녕하세요. 건물 진단을 요청드립니다.\n건물 주소: \n연락받으실 번호: ")}
 
 
 def check_prefill(settings: Settings, q: str, want: str, fire: str, elec: str, lift: str,
@@ -297,15 +366,21 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/diagnosis", response_class=HTMLResponse)
     def diagnosis_form(request: Request, src: str = "", ref: str = "", q: str = "", want: str = "",
                        fire: str = "", elec: str = "", lift: str = ""):
-        # 신청서를 다 쓰고 나서야 '받을 수 없습니다'를 보게 하지 않습니다.
-        if storage_error:
-            return unavailable(request, storage_error)
         values = {"src": src[:10], "ref": ref[:16]}
+        copy_text = ""
         if src == "check" and q.strip():
             values.update(check_prefill(settings, q, want, fire, elec, lift, request.query_params))
+            copy_text = values["message"]
+        mailto = contact_mailto(
+            settings, f"[{settings.brand_name}] 건물 진단 문의",
+            (copy_text + "\n\n" if copy_text else "")
+            + "위 내용으로 진단서를 정리해 받고 싶습니다.\n연락받으실 번호: ",
+        )
+        # 저장소가 없으면 신청서 대신 연락 창구와 복사해 둘 요약을 보여 줍니다(다 쓰고 나서 알게 하지 않음).
         return render(request, "diagnosis.html", {
             "values": values, "errors": {}, "concerns": forms.CONCERNS, "selected": [],
-        })
+            "storage_ok": not storage_error, "copy_text": copy_text if storage_error else "", "mailto": mailto,
+        }, status_code=503 if storage_error else 200)
 
     @app.post("/diagnosis", response_class=HTMLResponse)
     async def diagnosis_submit(request: Request):
@@ -317,7 +392,7 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
         if errors:
             return render(request, "diagnosis.html", {
                 "values": data, "errors": errors, "concerns": forms.CONCERNS,
-                "selected": form.getlist("concerns"),
+                "selected": form.getlist("concerns"), "storage_ok": True, "copy_text": "", "mailto": "",
             }, status_code=400)
         store().add_lead(data)
         return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
@@ -325,9 +400,15 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
     # 우편 안내문(진단서)을 받은 분이 들어오는 짧은 화면. 진단서의 QR과 주소가 여기로 옵니다.
     @app.get("/letter", response_class=HTMLResponse)
     def letter_form(request: Request, ref: str = ""):
-        if storage_error:
-            return unavailable(request, storage_error)
-        return render(request, "letter.html", {"values": {"ref": ref[:16].upper()}, "errors": {}})
+        ref = ref[:16].upper()
+        mailto = contact_mailto(
+            settings, f"[{settings.brand_name}] 우편 안내문 문의",
+            f"우편으로 받은 진단서({ref or '번호 모름'})를 전화로 설명받고 싶습니다.\n건물 주소: \n연락받으실 번호: ",
+        )
+        # 저장소가 없어도 전화·카톡·이메일로 이어질 수 있게 합니다.
+        return render(request, "letter.html", {
+            "values": {"ref": ref}, "errors": {}, "storage_ok": not storage_error, "mailto": mailto,
+        }, status_code=503 if storage_error else 200)
 
     @app.post("/letter", response_class=HTMLResponse)
     async def letter_submit(request: Request):
@@ -337,7 +418,7 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
             return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
         data, errors = forms.validate_letter(form)
         if errors:
-            return render(request, "letter.html", {"values": data, "errors": errors}, status_code=400)
+            return render(request, "letter.html", {"values": data, "errors": errors, "storage_ok": True, "mailto": ""}, status_code=400)
         store().add_lead(data)
         return RedirectResponse("/thanks?kind=diagnosis", status_code=303)
 
