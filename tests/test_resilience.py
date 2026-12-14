@@ -103,6 +103,15 @@ def test_database_failure_at_request_time_returns_503_not_500(tmp_path):
     assert "받을 수 없습니다" in res.text
 
 
+def test_font_is_served_as_a_font_with_long_cache(tmp_path):
+    """글꼴은 font/woff2로 나가야 브라우저가 받아 씁니다(파이썬 mimetypes에 없어 text/plain이던 문제)."""
+    app = create_app(Settings(database_path=str(tmp_path / "x.db")))
+    res = TestClient(app).get("/static/fonts/PretendardVariable.woff2")
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("font/woff2")
+    assert "immutable" in res.headers.get("cache-control", "")
+
+
 def test_asgi_boots_on_vercel_without_database_url(monkeypatch, tmp_path):
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.delenv("DATABASE_URL", raising=False)
