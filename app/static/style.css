@@ -680,6 +680,17 @@ code { background: var(--line-2); padding: 2px 7px; border-radius: 6px; font-siz
 .check-items li.state-none::before { background: var(--ink-3); }
 
 .fact-card { padding: 20px; margin: 12px 0; }
+
+/* 프로그램·모델 카드 묶음 (첫 화면, 틈새 수익화) */
+.cards { display: grid; gap: 12px; margin: 14px 0; }
+@media (min-width: 640px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+.cards .fact-card { margin: 0; }
+.cards h3 { margin: 2px 0 6px; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+a.fact-card { display: block; text-decoration: none; color: var(--ink); transition: border-color 0.15s ease; }
+a.fact-card:hover, a.fact-card:focus-visible { border-color: var(--blue); }
+a.fact-card h3 { color: var(--ink); }
+.fact-card ul.plain { margin: 8px 0 6px; font-size: 15.5px; }
+.fact-card ul.plain li { margin: 6px 0; }
 .fact-card p { margin: 4px 0; color: var(--ink-2); font-size: 15.5px; }
 .fact-title { color: var(--ink-3); font-weight: 700; font-size: 14px; margin: 0 0 2px; }
 .fact-main { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); }

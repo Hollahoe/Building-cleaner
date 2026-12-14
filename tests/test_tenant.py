@@ -205,17 +205,18 @@ def test_tenant_page_asks_for_address_then_category(tenant_client):
     assert picked.status_code == 200 and "어떤 업종을 들이고 싶으신가요?" in picked.text
     for key, label in (("clinic", "병·의원/약국"), ("academy", "전문학원/스터디카페"), ("special", "특수근생")):
         assert label in picked.text and f"fire=y&amp;cat={key}" in picked.text
+    assert "틈새 공실 수익화" in picked.text and "fire=y&amp;cat=niche" in picked.text
     assert "임차 이득 계산" not in picked.text  # 업종을 고르기 전에는 분석을 보여 주지 않는다
     # 건강검진 결과 화면에서 바로 들어올 수 있다.
     result = tenant_client.get("/check", params={"q": "가나로 10"}).text
-    assert "전문 업종을 들이면 어떨까요?" in result and "/check/tenant?q=%EC%84%9C%EC%9A%B8" in result and "cat=special" in result
+    assert "병원·전문업종을 들이면 어떨까요?" in result and "/check/tenant?q=%EC%84%9C%EC%9A%B8" in result and "cat=special" in result
 
 
 def test_category_page_shows_market_conditions_calculator_and_request_link(tenant_client):
     res = tenant_client.get("/check/tenant", params={"q": "가나로 10", "cat": "clinic"})
     html = res.text
     assert res.status_code == 200
-    for heading in ("주변에 얼마나 있나요", "입점 조건 점검", "임차 이득 계산", "입점 준비, 현장에서 확인해 드립니다"):
+    for heading in ("주변에 얼마나 있나요", "입점 조건 점검", "임차 이득 계산", "병원 유치·개원 토탈 프로그램"):
         assert heading in html
     assert "양호 3개, 걸리는 항목 0개" in html and "판정하는 표가 아닙니다" in html
     assert 'name="new"' in html and 'value="2.4"' in html and "소득수익률 0.60%" in html
@@ -268,13 +269,53 @@ def test_bundled_data_has_the_fine_categories():
     assert cap and quarterly
 
 
+def test_bundled_data_covers_all_of_seoul():
+    """서울 25개 구 전체로 늘렸다. 구 하나라도 빠지면 그 구 주소는 찾지 못한다."""
+    data = check.load()
+    assert len(data.meta["gus"]) == 25
+    for gu in ("종로구", "중구", "용산구", "노원구", "강남구", "강서구", "송파구", "강동구"):
+        assert gu in data.meta["gus"], gu
+    assert len(data.buildings) > 150000
+    assert len(data.rents) >= 26  # 구별 상권 + 서울 전체
+
+
+# ---------------------------------------------------------------- 틈새 공실 수익화
+def test_niche_category_replaces_density_with_the_five_models(tenant_client):
+    html = tenant_client.get("/check/tenant", params={"q": "가나로 10", "cat": "niche"}).text
+    assert "틈새 공실 수익화: 이 건물에서 가능한 구조" in html
+    for words in ("상층부 공실 쪼개기(3~6층)", "지하·저층 무인 인프라", "무인 공유오피스", "1인 샵인샵(공유미용실·네일)",
+                  "촬영·크리에이터 스튜디오", "도심 셀프스토리지(공유창고)", "소형 에지 AI·GPU 서버실",
+                  "계약전력·분전반", "1.5~2배"):
+        assert words in html, words
+    # 업종 밀도 표는 틈새 모델에 쓰지 않고, 계산기와 신청 연결은 그대로 둔다.
+    assert "주변에 얼마나 있나요" not in html
+    assert "임차 이득 계산" in html and "병원 유치·개원 토탈 프로그램" in html
+    assert "중개·알선하지 않습니다" in html and "제휴 공인중개사" in html
+
+
+def test_niche_calculator_points_at_one_and_a_half_and_two_times(tenant_client):
+    html = tenant_client.get("/check/tenant",
+                            params={"q": "가나로 10", "cat": "niche", "cur": "200", "new": "400"}).text
+    assert "1.5배는 300만 원" in html and "2배는 400만 원" in html
+    assert "5년 동안의 차이" in html and "want=tenant&amp;cat=niche" in html
+
+
+def test_copy_summary_carries_the_program_and_niche_lines(settings, tenant_dir):
+    client = TestClient(create_app(dataclasses.replace(
+        settings, check_data_dir=str(tenant_dir), storage_error="DATABASE_URL 환경 변수가 없습니다.")))
+    clinic = client.get("/check/tenant", params={"q": "가나로 10", "cat": "clinic"}).text
+    assert "[병원 유치·개원 토탈 프로그램]" in clinic and "제휴 공인중개사" in clinic
+    niche = client.get("/check/tenant", params={"q": "가나로 10", "cat": "niche"}).text
+    assert "[틈새 공실 수익화]" in niche and "모델 5종" in niche
+
+
 # ---------------------------------------------------------------- 신청서 연결
 def test_request_form_receives_category_and_benefit_summary(tenant_client, repo):
     params = {"src": "check", "q": "서울 서초구 가나로 10 (서초동)", "want": "tenant", "cat": "clinic", **SIM}
     page = tenant_client.get("/diagnosis", params=params)
     assert page.status_code == 200 and 'value="서울 서초구 가나로 10 (서초동)"' in page.text
     message = page.text.split('<textarea id="message"')[1].split(">", 1)[1].split("</textarea>")[0]
-    assert "병·의원/약국 입점 준비(승강기·소방·현장 진단)를 받고 싶습니다." in message
+    assert "병·의원/약국 유치·개원 상담(입점 타당성·시설 적합성·개원 후 정기관리)을 받고 싶습니다." in message
     assert "[자가진단]" in message and "[입점 분석] 병·의원/약국" in message and "약국 2곳" in message
     assert "[임차 이득 계산] 지금 공실 → 유치 후 월 450만 원" in message and "5년 누적 차이 2억 5,450만 원" in message
     assert "환원율 2.4% 가정 가치 차이 24억 원" in message and "단순 계산" in message
@@ -289,4 +330,4 @@ def test_request_form_receives_category_and_benefit_summary(tenant_client, repo)
     assert lead["source"] == "자가진단" and "[입점 분석] 병·의원/약국" in lead["message"]
     # 계산을 하지 않고 신청해도 업종은 따라간다.
     plain = tenant_client.get("/diagnosis", params={"src": "check", "q": "가나로 20", "want": "tenant", "cat": "academy"}).text
-    assert "전문학원/스터디카페 입점 준비" in plain and "[임차 이득 계산]" not in plain
+    assert "전문학원/스터디카페 유치·개원 상담" in plain and "[임차 이득 계산]" not in plain

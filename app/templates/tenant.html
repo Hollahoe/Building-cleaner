@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as mac %}
-{% block title %}전문 업종 입점 분석 · {{ s.brand_name }}{% endblock %}
-{% block description %}건물 주소만 넣으면 병·의원, 학원, 동물병원·필라테스·미용 업종이 주변에 얼마나 있는지와 입점 조건을 보여 드리고, 임차 이득을 계산해 드립니다. 무료이고 연락처를 묻지 않습니다.{% endblock %}
+{% block title %}병원·전문업종 유치 분석 · {{ s.brand_name }}{% endblock %}
+{% block description %}건물 주소만 넣으면 병·의원, 약국, 전문학원, 동물병원이 주변에 얼마나 있는지와 입점 조건을 보여 드리고, 병원이 들어왔을 때 월세와 건물값이 얼마나 달라지는지 계산해 드립니다. 상층부 쪼개기·지하 무인 인프라 수익화도 함께 봅니다. 무료이고 연락처를 묻지 않습니다.{% endblock %}
 {% block content %}
 {% macro search(value="", cat="") -%}
 <form method="get" action="/check/tenant" class="check-search hero-card" role="search">
@@ -25,11 +25,11 @@
 {%- endmacro %}
 
 {% if not r %}
-<h1>전문 업종을 들이면 어떨까요?</h1>
-<p class="lead">건물 주소만 넣으시면 <strong>병·의원, 학원, 동물병원·필라테스·미용</strong> 업종이 주변에 얼마나 있는지, 우리 건물이 입점 조건에 맞는지 보여 드립니다. 임대료가 얼마나 달라지는지도 계산해 드립니다.</p>
+<h1>우리 건물에 병원·전문업종이 들어오면<br>월세가 얼마나 오를까요?</h1>
+<p class="lead">건물 주소만 넣으시면 <strong>병·의원·약국·전문학원·동물병원</strong>이 주변에 얼마나 있는지와 우리 건물이 입점 조건에 맞는지 보여 드리고, 들어왔을 때 임대수익과 건물값을 계산해 드립니다. 상층부 쪼개기·지하 무인 인프라 같은 <strong>틈새 공실 수익화</strong>도 함께 봅니다.</p>
 {{ search() }}
 {{ mac.examples() }}
-<p class="hint">지금은 {{ gus | join("·") }}의 건물을 볼 수 있습니다. 공공기관이 공개한 자료만 쓰며, 소유자 정보는 쓰지 않습니다.</p>
+<p class="hint">지금은 {{ area_label }}의 건물을 볼 수 있습니다. 공공기관이 공개한 자료만 쓰며, 소유자 정보는 쓰지 않습니다.</p>
 
 {% elif r.kind == "choices" %}
 <h1>어느 건물인가요?</h1>
@@ -44,7 +44,7 @@
 
 {% elif r.kind == "none" %}
 <h1>건물을 찾지 못했습니다</h1>
-<p class="lead">“{{ r.query }}”로는 찾지 못했습니다. 지금은 {{ gus | join("·") }}의 건물만 볼 수 있습니다.</p>
+<p class="lead">“{{ r.query }}”로는 찾지 못했습니다. 서울 안 건물 주소인지 확인해 주세요. 지금은 {{ area_label }}의 꼬마빌딩을 볼 수 있고, 서울 밖(경기·인천)은 아직 자료가 없습니다.</p>
 {{ search(r.query, r.cat) }}
 <section class="panel">
   <h2>주소를 남겨 주시면 직접 확인해 드립니다</h2>
@@ -55,7 +55,7 @@
 
 {% else %}
 {% set t = r.tenant %}
-<p class="eyebrow">전문 업종 입점 분석</p>
+<p class="eyebrow">병원·전문업종 유치 분석</p>
 <h1>{{ r.address }}</h1>
 <p class="hint">{% if r.name %}{{ r.name }} · {% endif %}{% if r.use %}{{ r.use }}{% endif %}{% if r.floors %} · 승강기 운행 지상 {{ r.floors }}층{% endif %}{% if r.kind == "area" %}이 주소의 건물은 자료에서 찾지 못해, 동네 통계와 계산기만 보여 드립니다.{% endif %}
   {% if r.kind == "building" %} · <a href="/check?{{ keep_query }}">건물 건강검진 결과 보기</a>{% endif %}</p>
@@ -67,6 +67,26 @@
 
 {% if t %}
 {% set m = t.market %}
+{% if m.models %}
+<section aria-labelledby="models-h">
+  <h2 id="models-h"><span aria-hidden="true">{{ t.emoji }}</span> 틈새 공실 수익화: 이 건물에서 가능한 구조</h2>
+  <p>병원 조건이 안 맞는 층은 비워 두지 말고 쪼개서 쓰는 쪽이 낫습니다. 같은 층에서 기존 월세의 <strong>1.5~2배</strong>를 노리는 구조이고, 실제 배수는 입지와 공사비에 따라 다릅니다. 아래는 모델별 세팅 항목과 먼저 확인할 것입니다.</p>
+  {% for g in m.models %}
+  <h3>{{ g.group }}</h3>
+  <div class="cards">
+    {% for model in g.models %}
+    <div class="fact-card">
+      <p class="card-meta">{{ model.emoji }} {{ model.name }}</p>
+      <p>{{ model.what }}</p>
+      <p class="hint"><strong>세팅</strong> · {{ model.setup | join(" · ") }}</p>
+      <p class="hint"><strong>먼저 확인</strong> · {{ model.check | join(" · ") }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <p class="hint">아래 임차 이득 계산에 지금 월세와 목표 월세(지금의 1.5배·2배)를 넣으면 공실을 그대로 둘 때와 견줄 수 있습니다. 상층부·지하 세팅과 위탁 운영은 현장 확인 뒤 범위를 정합니다.</p>
+</section>
+{% else %}
 <section aria-labelledby="market-h">
   <h2 id="market-h"><span aria-hidden="true">{{ t.emoji }}</span> {{ t.label }}: 주변에 얼마나 있나요</h2>
   <div class="table-scroll">
@@ -91,6 +111,7 @@
   {% endif %}
   <p class="hint">소상공인시장진흥공단 상가(상권)정보({{ m.asof }}) 기준입니다. 문을 닫았거나 새로 연 곳이 반영되지 않았을 수 있습니다.</p>
 </section>
+{% endif %}
 
 {% if t.checks %}
 <section aria-labelledby="spec-h">
@@ -130,7 +151,9 @@
     </div>
     <div class="field">
       <label for="new">{{ t.label }} 업종을 들였을 때 예상 월 임대료 <span class="unit">(만 원)</span> <span class="req">필수</span></label>
-      {% if r.location.rent.loss_low is not none %}<p class="hint">참고: 이 구 상권의 통계 임대료로 100㎡(약 30평)를 계산하면 월 {{ "{:,}".format(r.location.rent.loss_low) }}만{% if r.location.rent.loss_high != r.location.rent.loss_low %}~{{ "{:,}".format(r.location.rent.loss_high) }}만{% endif %} 원입니다(한국부동산원 {{ t.rent_period }}, 중대형 상가). 업종별 임대료 통계는 없습니다.</p>{% endif %}
+      {% if m.models %}
+      <p class="hint">지금 월세의 1.5~2배를 목표로 잡아 보세요.{% if sim.cur %} 지금 {{ won(sim.cur) }}이면 1.5배는 {{ won(sim.cur * 1.5) }}, 2배는 {{ won(sim.cur * 2) }}입니다.{% endif %} 실제로 받을 수 있는 금액은 입지와 세팅 범위에 따라 다릅니다.</p>
+      {% elif r.location.rent.loss_low is not none %}<p class="hint">참고: 이 구 상권의 통계 임대료로 100㎡(약 30평)를 계산하면 월 {{ "{:,}".format(r.location.rent.loss_low) }}만{% if r.location.rent.loss_high != r.location.rent.loss_low %}~{{ "{:,}".format(r.location.rent.loss_high) }}만{% endif %} 원입니다(한국부동산원 {{ t.rent_period }}, 중대형 상가). 업종별 임대료 통계는 없습니다.</p>{% endif %}
       <input id="new" name="new" type="text" inputmode="numeric" value="{{ sim['values'].new }}" placeholder="예: 450" required>
     </div>
     <div class="field">
@@ -199,13 +222,18 @@
 </section>
 
 <section class="panel cta-panel" aria-labelledby="cta-h">
-  <h2 id="cta-h">{{ t.label }} 입점 준비, 현장에서 확인해 드립니다</h2>
+  <h2 id="cta-h">병원 유치·개원 토탈 프로그램</h2>
   {% if storage_ok %}
-  <p>승강기 검사, 소방, 전기·급배수처럼 공개 자료로 알 수 없는 조건을 현장에서 직접 확인해 A4 1장으로 정리해 드립니다. 무료입니다.</p>
+  <ul class="plain">
+    <li><strong>건물주</strong> — 공실·일반 근생을 병·의원 장기 임차(5~10년)로 바꾸는 조건을 데이터로 검토하고, 임대수익·매각가치 변화를 계산합니다.</li>
+    <li><strong>개원 준비 의사</strong> — 경쟁 의원 밀도, 전기승압·배수·주차·용도변경 같은 시설 적합성을 한 번에 보고, 개원 뒤 정기관리 세팅까지 이어 드립니다.</li>
+    <li><strong>현장 확인</strong> — 승강기 검사·소방·전기·급배수처럼 공개 자료로 알 수 없는 것은 현장에서 확인해 A4 1장으로 정리합니다. 무료입니다.</li>
+  </ul>
   <div class="cta-row">
-    <a class="btn btn-primary btn-xl" href="/diagnosis?{{ cta_query }}">{{ t.label }} 입점 준비 진단 신청</a>
+    <a class="btn btn-primary btn-xl" href="/diagnosis?{{ cta_query }}">병원 유치·개원 무료 상담 신청</a>
   </div>
   <p class="hint">건물 주소, 고르신 업종, 위 분석과 계산 요약이 신청서에 미리 적혀 있습니다. 신청만으로 계약되지 않습니다.</p>
+  <p class="hint">{{ t.niche_line }}</p>
   {% else %}
   <p>지금은 온라인 신청을 받을 수 없습니다.{% if s.kakao_url or s.contact_phone or mailto %} 대신 아래 길로 바로 연락 주시면 이 분석을 정리해 보내 드립니다.{% else %} 아래에 이 건물의 분석 요약을 복사해 둘 수 있게 정리해 두었습니다.{% endif %}</p>
   {{ mac.direct_contact(s, mailto, "입점 분석") }}
@@ -216,10 +244,11 @@
 <section aria-labelledby="src-h">
   <h2 id="src-h">어떤 자료로 봤나요</h2>
   <ul class="plain sources">
-    <li>주변 업소: 소상공인시장진흥공단 상가(상권)정보({{ m.asof }})의 업종 소분류.</li>
-    <li>승강기: 한국승강기안전공단 승강기 설치 현황({{ r.location.asof.elevators }} 기준). 1년에 한 번 갱신되는 자료입니다.</li>
+    <li>주변 업소: 소상공인시장진흥공단 상가(상권)정보({{ m.asof }})의 업종 소분류. 서울 25개 구 전체를 볼 수 있습니다.</li>
+    <li>승강기: 한국승강기안전공단 승강기 설치 현황·검사 결과({{ r.location.asof.elevators }} 기준). 1년에 한 번 갱신되는 자료입니다.</li>
+    <li>지하철: 서울교통공사 1~9호선 역사 좌표({{ r.location.asof.stations }}){% if r.location.asof.ridership %}, 월별 승하차 인원({{ r.location.asof.ridership }}){% endif %}.</li>
     <li>임대료·소득수익률: 한국부동산원 상업용부동산 임대동향조사({{ t.rent_period }}, 통계청 KOSIS).</li>
-    <li>법령은 {{ r.law_checked }}에 국가법령정보센터 원문으로 확인했습니다. 인허가는 관할 기관이 판단합니다.</li>
+    <li>법령은 {{ r.law_checked }}에 국가법령정보센터 원문으로 확인했습니다. 인허가와 용도변경은 관할 기관이 판단합니다.</li>
     <li>입력하신 주소와 숫자는 결과를 보여 드리는 데만 쓰고 신청 기록에 저장하지 않습니다. 서버 접속 기록에는 일정 기간 남을 수 있습니다.</li>
   </ul>
 </section>

@@ -5,8 +5,12 @@
   --inspections 한국승강기안전공단 승강기 검사 결과 csv   (15112639, 설치 현황과 이력조회코드로 연결)
   --coords      한국승강기안전공단 승강기 설치 건물 좌표 csv (15156424)
   --stores      소상공인시장진흥공단 상가(상권)정보 zip   (15083033)
-  --stations    국가철도공단 도시광역철도 역사정보 xlsx   (data.kric.go.kr, 공공데이터포털 15093755)
-  --ridership   서울시 지하철 호선별 역별 승하차 인원 csv (서울 열린데이터광장 OA-12914, 한 달치)
+  --stations    역 좌표 파일. 둘 다 받습니다.
+                  · 서울교통공사 역사 좌표 csv (15099316 1~8호선, 15099317 9호선) — 지금 쓰는 자료
+                  · 국가철도공단 역사정보 xlsx (data.kric.go.kr, 15093755) — 예전 자료(시험용)
+  --ridership   역별 승하차 인원 csv
+                  · 서울교통공사 월별 승하차인원 (15044249) — 지금 쓰는 자료
+                  · 서울시 호선별 역별 승하차 (OA-12914 한 달치) — 예전 자료(시험용)
   --rent        research/official-stats/rent_vacancy_seoul_2026Q2.csv (KOSIS 임대동향조사에서 옮긴 값)
   --income-return research/official-stats/income_return_seoul_2026Q2.csv (같은 조사의 소득수익률)
 
@@ -22,15 +26,19 @@
   '빌딩·타워·상가'처럼 건물임이 드러나는 낱말이 든 것만 싣습니다.
 - 상호명, 전화번호, 소유자 정보는 싣지 않습니다(원자료에도 소유자 정보는 없습니다).
 
-사용법:
-    python tools/build_check_data.py --gu 서초구 송파구 마포구 \
+사용법(서울 25개 구 전체):
+    python tools/build_check_data.py --gu <25개 구> \
         --elevators 승강기설치현황.zip --inspections 검사결과.csv --coords 좌표.csv \
-        --stores 상가정보.zip --stations 역사정보.xlsx --ridership CARD_SUBWAY_MONTH_202611.csv
+        --stores 상가정보.zip --stations 역사좌표_1-8호선.csv 역사좌표_9호선.csv \
+        --ridership 월별승하차.csv
+
+서울 밖 주소는 이 자료에 없습니다. 구 이름을 하나라도 빠뜨리면 그 구는 화면에서 "자료 없음"이 됩니다.
 """
 
 from __future__ import annotations
 
 import argparse
+import calendar
 import csv
 import gzip
 import io
@@ -55,12 +63,40 @@ RENT_HEADER = ["gu", "area", "rent", "vacancy", "avg_floors", "avg_area", "sampl
 
 # 구 → 한국부동산원 임대동향조사 상권(중대형 상가). 상권 경계는 공표되지 않아 건물이 어느 상권인지는
 # 가리지 않고, 그 구에 걸친 상권을 모두 보여 줍니다. 강남대로는 강남구·서초구 경계 도로입니다.
+# 상권 이름은 research/official-stats/rent_vacancy_seoul_2026Q2.csv에 있는 것만 씁니다(임대료가 있는 상권).
 RENT_AREAS = {
-    "서초구": ["강남대로", "교대역", "남부터미널", "방배역/내방역", "서래마을", "양재말죽거리", "양재역"],
-    "송파구": ["가락시장", "잠실/송파", "잠실새내역"],
+    "종로구": ["광화문", "북촌", "서촌", "종로", "혜화동"],
+    "중구": ["남대문", "동대문", "명동", "방산시장", "시청", "을지로", "충무로", "약수역"],
+    "용산구": ["숙명여대", "용산역", "이태원"],
+    "성동구": ["뚝섬", "왕십리"],
+    "광진구": ["건대입구", "구의역", "군자"],
+    "동대문구": ["경희대", "장안동", "청량리"],
+    "중랑구": ["상봉역"],
+    "성북구": ["성신여대"],
+    "강북구": ["미아사거리", "수유"],
+    "도봉구": ["쌍문역"],
+    "노원구": ["상계역"],
+    "은평구": ["불광역", "연신내"],
+    "서대문구": ["신촌/이대"],
     "마포구": ["공덕역", "동교/연남", "망원역", "홍대/합정"],
+    "양천구": ["목동"],
+    "강서구": ["까치산역", "화곡"],
+    "구로구": ["구로디지털단지역", "오류동역"],
+    "금천구": ["독산/시흥"],
+    "영등포구": ["당산역", "영등포역"],
+    "동작구": ["노량진", "사당"],
+    "관악구": ["낙성대", "서울대입구역", "신림역"],
+    "서초구": ["강남대로", "교대역", "남부터미널", "방배역/내방역", "서래마을", "양재말죽거리", "양재역"],
+    "강남구": ["강남대로", "논현역", "도산대로", "신사역", "압구정", "청담", "테헤란로", "학동/강남구청역"],
+    "송파구": ["가락시장", "잠실/송파", "잠실새내역"],
+    "강동구": ["천호"],
     "서울": ["서울"],
 }
+
+# 서울 25개 구. --gu를 하나라도 빠뜨리면 그 구 주소는 화면에서 찾지 못합니다.
+SEOUL_GUS = ["강남구", "강동구", "강북구", "강서구", "관악구", "광진구", "구로구", "금천구", "노원구", "도봉구",
+             "동대문구", "동작구", "마포구", "서대문구", "서초구", "성동구", "성북구", "송파구", "양천구", "영등포구",
+             "용산구", "은평구", "종로구", "중구", "중랑구"]
 
 # 전문 업종 입점 분석(/check/tenant)에서 세는 세부 업종: (이름표, 화면 이름, 상가정보 소분류 코드)
 TENANT_GROUPS = [
@@ -218,6 +254,9 @@ def read_stores(path: Path, gus: set[str]):
             if not code:
                 continue
             categories.setdefault(code, r.get("상권업종대분류명") or code)
+            # 반경 500m 계산에 닿지 않는 먼 경기 업소는 버립니다(자료가 커서 메모리를 아깁니다).
+            if not (37.30 < lat < 37.80 and 126.55 < lon < 127.45):
+                continue
             sub = SUB_INDEX.get(r.get("상권업종소분류코드") or "", -1)
             points.append((lon, lat, code, sub))
             gu = r.get("시군구명") or ""
@@ -281,42 +320,103 @@ def station_name(raw: str) -> str:
 
 
 def line_name(raw: str) -> str:
+    raw = (raw or "").strip()
+    if raw.isdigit():  # 서울교통공사 역사 좌표 csv는 호선을 숫자로 적습니다.
+        return f"{int(raw)}호선"
     m = re.search(r"\d+호선", raw)
     if m and "부산" not in raw and "대구" not in raw and "인천" not in raw and "대전" not in raw and "광주" not in raw:
         return m.group(0)
     return re.sub(r"^(수도권|서울)\s*(광역철도|도시철도|경량도시철도)\s*", "", raw).strip()
 
 
-def read_stations(path: Path, ridership: Path | None):
-    """역 이름별 (좌표 목록, 노선, 하루 평균 승하차). 수도권 밖 역은 거리가 멀어 저절로 빠집니다."""
+def read_stations(sources, ridership: Path | None):
+    """역 이름별 (좌표 목록, 노선, 하루 평균 승하차). 수도권 밖 역은 거리가 멀어 저절로 빠집니다.
+
+    `sources`는 파일 하나이거나 목록입니다.
+    - 서울교통공사 역사 좌표 csv(역명·호선·위도·경도): `--stations`
+    - 국가철도공단 역사정보 xlsx(역사명·노선명·역위도·역경도): 예전 자료
+    """
+    if isinstance(sources, (str, Path)):
+        sources = [sources]
     stations: dict[str, dict] = {}
-    for r in read_xlsx(path):
-        try:
-            lat, lon = float(r["역위도"]), float(r["역경도"])
-        except (KeyError, ValueError):
-            continue
-        if not (37.2 < lat < 37.8 and 126.6 < lon < 127.4):
-            continue
-        s = stations.setdefault(station_name(r.get("역사명") or ""), {"points": [], "lines": [], "riders": 0})
+
+    def add(name: str, lon: float, lat: float, line: str) -> None:
+        s = stations.setdefault(name, {"points": [], "lines": [], "riders": 0})
         s["points"].append((lon, lat))
-        line = line_name(r.get("노선명") or "")
         if line and line not in s["lines"]:
             s["lines"].append(line)
-    period = ""
-    if ridership:
-        totals: Counter[str] = Counter()
-        days: set[str] = set()
-        with open_csv(ridership) as f:
-            for row in csv.reader(f):
-                if len(row) < 5 or not row[0].isdigit():
-                    continue
-                days.add(row[0])
-                totals[station_name(row[2])] += int(float(row[3] or 0)) + int(float(row[4] or 0))
-        for name, total in totals.items():
-            if name in stations and days:
-                stations[name]["riders"] = round(total / len(days))
-        period = min(days)[:6] if days else ""
+
+    for source in sources:
+        path = Path(source)
+        if path.suffix.lower() == ".csv":
+            with open_csv(path) as f:
+                for r in csv.DictReader(f):
+                    try:
+                        lat, lon = float(r["위도"]), float(r["경도"])
+                    except (KeyError, ValueError):
+                        continue
+                    add(station_name(r.get("역명") or ""), lon, lat, line_name(r.get("호선") or ""))
+            continue
+        for r in read_xlsx(path):
+            try:
+                lat, lon = float(r["역위도"]), float(r["역경도"])
+            except (KeyError, ValueError):
+                continue
+            if not (37.2 < lat < 37.8 and 126.6 < lon < 127.4):
+                continue
+            add(station_name(r.get("역사명") or ""), lon, lat, line_name(r.get("노선명") or ""))
+
+    period = add_riders(path_ridership=ridership, stations=stations) if ridership else ""
     return stations, period
+
+
+def add_riders(path_ridership: Path, stations: dict[str, dict]) -> str:
+    """역별 승하차 인원을 하루 평균으로 바꿔 넣습니다. 돌려주는 값은 '2025년 12월' 같은 기준 시점 글자."""
+    with open_csv(Path(path_ridership)) as f:
+        rows = list(csv.reader(f))
+    if not rows:
+        return ""
+    header = rows[0]
+    body = rows[1:]
+    if "수송연월" in header:
+        # 서울교통공사 월별 승하차인원: 역명, 수송연월, 승하차인원수(한 달 합계)
+        name_col, month_col, total_col = header.index("역명"), header.index("수송연월"), header.index("승하차인원수")
+        best: dict[str, tuple[str, int]] = {}
+        for row in body:
+            if len(row) <= max(name_col, month_col, total_col):
+                continue
+            month = row[month_col]
+            try:
+                total = int(float(row[total_col] or 0))
+            except ValueError:
+                continue
+            name = station_name(row[name_col])
+            if name not in stations:
+                continue
+            if name not in best or month > best[name][0]:
+                best[name] = (month, total)
+        for name, (month, total) in best.items():
+            year, _, mon = month.partition("-")
+            if not mon.isdigit():
+                continue
+            stations[name]["riders"] = round(total / calendar.monthrange(int(year), int(mon))[1])
+        months = sorted({m for m, _ in best.values() if m})
+        if months:
+            year, _, mon = months[-1].partition("-")
+            return f"{year}년 {int(mon)}월" if mon.isdigit() else ""
+        return ""
+    # 서울 열린데이터광장 OA-12914: 수송일자, 호선, 역명, 승차, 하차 (한 달치)
+    totals: Counter[str] = Counter()
+    days: set[str] = set()
+    for row in body:
+        if len(row) < 5 or not row[0].isdigit():
+            continue
+        days.add(row[0])
+        totals[station_name(row[2])] += int(float(row[3] or 0)) + int(float(row[4] or 0))
+    for name, total in totals.items():
+        if name in stations and days:
+            stations[name]["riders"] = round(total / len(days))
+    return f"{min(days)[:4]}년 {int(min(days)[4:6])}월" if days else ""
 
 
 # ---------------------------------------------------------------- 계산
@@ -473,7 +573,7 @@ def build(args) -> dict:
                              for gu, rows_ in sorted(near_by_gu.items())},
         "rent_period": rent_period,
         "asof": {"elevators": args.elevators_asof, "inspections": "2026년 상반기", "stores": args.stores_asof,
-                 "stations": args.stations_asof, "ridership": f"{ride_period[:4]}년 {int(ride_period[4:])}월" if ride_period else ""},
+                 "stations": args.stations_asof, "ridership": ride_period},
         "counts": {"buildings": len(rows), "with_elevators": sum(1 for r in rows if r["elev"]),
                    "with_radius": sum(1 for r in rows if r["s500"]), "with_name": sum(1 for r in rows if r["name"]),
                    "with_jibun": sum(1 for r in rows if r["jibun"]), "skipped": dict(skipped)},
@@ -512,8 +612,9 @@ def write_rent(source: Path, target: Path, gus: set[str], returns: Path | None =
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--gu", nargs="+", required=True)
-    for name in ("elevators", "inspections", "coords", "stores", "stations"):
+    for name in ("elevators", "inspections", "coords", "stores"):
         p.add_argument(f"--{name}", type=Path, required=True)
+    p.add_argument("--stations", type=Path, nargs="+", required=True)
     p.add_argument("--ridership", type=Path)
     p.add_argument("--rent", type=Path, default=ROOT / "research/official-stats/rent_vacancy_seoul_2026Q2.csv")
     p.add_argument("--income-return", type=Path, default=ROOT / "research/official-stats/income_return_seoul_2026Q2.csv")

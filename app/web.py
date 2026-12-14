@@ -88,6 +88,20 @@ def contact_mailto(settings: Settings, subject: str, body: str) -> str:
 
 COPY_FOOTNOTE = "공개 자료(승강기·상가·지하철·임대료 통계)로 만든 참고 요약이며, 법정 판정이 아닙니다."
 
+# 모든 결과 화면과 복사 요약에 같은 문구로 들어가는 프로그램 설명(중개가 아니라는 선을 함께 적습니다).
+PROGRAM_LINE = ("[병원 유치·개원 토탈 프로그램] 건물주는 빈 층을 병·의원 장기 임차(5~10년)로 바꾸는 검토를, "
+                "개원 준비 의사는 경쟁 밀도·전기승압·배수·주차·용도 확인과 개원 후 정기관리까지 한 번에 상담받습니다. "
+                "직접 중개·알선이 아니라 데이터 기반 타당성·시설 적합성 컨설팅이며, 임대차 계약은 제휴 공인중개사를 통해 맺습니다.")
+NICHE_COPY_LINE = ("[틈새 공실 수익화] 상층부(3~6층) 무인 공유오피스·1인 샵인샵·촬영 스튜디오, "
+                   "지하·저층 셀프스토리지·소형 에지 서버실 세팅과 위탁 운영 상담도 같은 창구에서 받습니다.")
+
+
+def area_label(gus: list[str]) -> str:
+    """화면에 보여 줄 자료 범위. 서울 25개 구를 다 갖췄으면 그렇게 적습니다."""
+    if len(gus) == 25 and all(g.endswith("구") for g in gus):
+        return "서울 25개 구"
+    return "·".join(gus)
+
 
 def check_copy_text(settings: Settings, result: dict[str, Any] | None) -> str:
     """결과 화면에서 한 번에 복사해 카톡·문자로 보낼 수 있는 진단 요약."""
@@ -117,7 +131,8 @@ def check_copy_text(settings: Settings, result: dict[str, Any] | None) -> str:
         lines.append("확인 필요: " + ", ".join(checks))
     location = result["location"]
     if location.get("top300"):
-        lines.append("반경 300m 많은 업종: " + ", ".join(f"{name} {n}곳" for name, n in location["top300"][:3]))
+        lines.append("반경 300m 많은 업종: " + ", ".join(f"{name} {n}곳" for name, n in location["top300"][:3] if n))
+        lines.append("이 건물에 병·의원·전문업종을 들이면 임대수익이 어떻게 달라지는지는 첫 화면에서 주소만 다시 넣으면 볼 수 있습니다.")
     if location.get("station"):
         station = location["station"]
         lines.append(f"가까운 지하철역: {station['name']}역 {station['distance']:,}m")
@@ -129,7 +144,8 @@ def tenant_copy_text(settings: Settings, result: dict[str, Any] | None) -> str:
     """입점 분석 화면에서 한 번에 복사할 수 있는 요약(신청서에 적히는 줄과 같은 내용)."""
     if not result or result.get("kind") not in ("building", "area") or not result.get("tenant"):
         return ""
-    lines = [f"[{settings.brand_name}] 입점 분석 요약", f"건물 주소: {result['address']}", *tenant.summary_lines(result)]
+    lines = [f"[{settings.brand_name}] 입점 분석 요약", f"건물 주소: {result['address']}", *tenant.summary_lines(result),
+             NICHE_COPY_LINE if result["tenant"]["market"].get("models") else PROGRAM_LINE]
     lines.append("공개 자료와 건물주님이 적어 주신 숫자로 만든 참고 요약이며, 인허가 판정이 아닙니다.")
     return "\n".join(lines)
 
@@ -144,7 +160,8 @@ def check_context(settings: Settings, q: str, fire: str, elec: str, lift: str, s
         cta.update({k: result[v] for k, v in (("fire", "fire"), ("elec", "electric"), ("lift", "lift")) if result[v]})
     copy_text = check_copy_text(settings, result)
     address = result["address"] if copy_text else ""
-    return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "cta_query": urlencode(cta),
+    return {"r": result, "gus": data.meta["gus"], "area_label": area_label(data.meta["gus"]),
+            "storage_ok": storage_ok, "cta_query": urlencode(cta),
             "tenant_categories": tenant.CATEGORIES,
             "keep_query": urlencode({k: v for k, v in cta.items() if k != "src"}),
             "copy_text": copy_text,
@@ -175,7 +192,8 @@ def tenant_context(settings: Settings, params: Any, storage_ok: bool) -> dict[st
     copy_text = tenant_copy_text(settings, result)
     address = result["address"] if copy_text else ""
     label = result["tenant"]["label"] if copy_text else "업종 입점"
-    return {"r": result, "gus": data.meta["gus"], "storage_ok": storage_ok, "tenant_categories": tenant.CATEGORIES, "won": tenant.won,
+    return {"r": result, "gus": data.meta["gus"], "area_label": area_label(data.meta["gus"]),
+            "storage_ok": storage_ok, "tenant_categories": tenant.CATEGORIES, "won": tenant.won,
             "keep": keep, "keep_query": urlencode(keep), "cta_query": urlencode(cta),
             "copy_text": copy_text,
             "mailto": contact_mailto(settings, f"[{settings.brand_name}] {label} 입점 진단 문의" + (f" — {address}" if address else ""),
@@ -195,7 +213,7 @@ def check_prefill(settings: Settings, q: str, want: str, fire: str, elec: str, l
         result = tenant.analyze(data, q, params.get("cat", ""), params, fire=fire, electric=elec, lift=lift)
         extra = tenant.summary_lines(result)
         label = result["tenant"]["label"] if result.get("tenant") else "전문 업종"
-        ask = f"{label} 입점 준비(승강기·소방·현장 진단)를 받고 싶습니다."
+        ask = f"{label} 유치·개원 상담(입점 타당성·시설 적합성·개원 후 정기관리)을 받고 싶습니다."
     else:
         result = check.diagnose(data, q, fire=fire, electric=elec, lift=lift)
     found = result["kind"] == "building"

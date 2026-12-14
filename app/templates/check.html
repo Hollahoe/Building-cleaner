@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
 {% block title %}건물 건강검진 · {{ s.brand_name }}{% endblock %}
-{% block description %}건물 주소만 넣으면 입지·상권, 건물 건강검진 점수, 법정점검 위험을 바로 보여 드립니다. 무료이고 연락처를 묻지 않습니다.{% endblock %}
+{% block description %}병원·전문업종을 들이기 전에 보는 건물 상태: 승강기 검사·소방·전기 법정점검과 입지·상권을 주소 한 줄로 확인합니다. 무료이고 연락처를 묻지 않습니다.{% endblock %}
 {% block content %}
 {% macro search(value="") -%}
 <form method="get" action="/check" class="check-search hero-card" role="search">
@@ -16,7 +16,7 @@
 
 {% if not r %}
 <h1>우리 건물 건강검진</h1>
-<p class="lead">건물 주소만 넣으시면 <strong>입지·상권, 건물 건강검진 점수, 법정점검 위험</strong>을 바로 보여 드립니다. 무료이고, 연락처를 묻지 않습니다.</p>
+<p class="lead">병원·전문업종을 들이기 전에 확인할 <strong>입지·상권, 건물 상태 점수, 법정점검 위험</strong>을 주소 한 줄로 보여 드립니다. 무료이고, 연락처를 묻지 않습니다.</p>
 {{ search() }}
 {{ m.examples() }}
 <section aria-labelledby="what">
@@ -26,7 +26,7 @@
     <li><strong>건물 건강검진 점수</strong><span>승강기 검사 유효기간과 최근 검사 결과, 승강기와 건물의 연식을 100점 만점으로 매깁니다.</span></li>
     <li><strong>법정점검 위험</strong><span>승강기·소방·전기 점검에서 놓치면 벌금이나 과태료가 나오는 항목을 짚어 드립니다.</span></li>
   </ol>
-  <p class="hint">지금은 {{ gus | join("·") }}의 건물을 볼 수 있습니다. 공공기관이 공개한 자료만 쓰며, 소유자 정보는 쓰지 않습니다.</p>
+  <p class="hint">지금은 {{ area_label }}의 건물을 볼 수 있습니다. 공공기관이 공개한 자료만 쓰며, 소유자 정보는 쓰지 않습니다. 병원 유치 가능성까지 보시려면 <a href="/check/tenant">병원 유치 분석</a>에서 주소를 넣어 보세요.</p>
 </section>
 
 {% elif r.kind == "choices" %}
@@ -42,7 +42,7 @@
 
 {% elif r.kind == "none" %}
 <h1>건물을 찾지 못했습니다</h1>
-<p class="lead">“{{ r.query }}”로는 찾지 못했습니다. 지금은 {{ gus | join("·") }}의 건물만 볼 수 있습니다.</p>
+<p class="lead">“{{ r.query }}”로는 찾지 못했습니다. 서울 안 건물 주소인지 확인해 주세요. 지금은 {{ area_label }}의 꼬마빌딩을 볼 수 있고, 서울 밖(경기·인천)은 아직 자료가 없습니다.</p>
 {{ search(r.query) }}
 <section class="panel">
   <h2>주소를 남겨 주시면 직접 확인해 드립니다</h2>
@@ -165,8 +165,8 @@
 </section>
 
 <section aria-labelledby="tenant-h">
-  <h2 id="tenant-h">전문 업종을 들이면 어떨까요?</h2>
-  <p>업종을 고르시면 주변에 같은 업종이 얼마나 있는지, 우리 건물이 입점 조건에 맞는지 보여 드리고 임차 이득을 계산해 드립니다.</p>
+  <h2 id="tenant-h">병원·전문업종을 들이면 어떨까요?</h2>
+  <p>업종을 고르시면 주변에 같은 업종이 얼마나 있는지, 우리 건물이 입점 조건에 맞는지 보여 드리고 임대수익이 얼마나 달라지는지 계산해 드립니다. 개원 준비 의사라면 자리 검토로도 쓸 수 있습니다.</p>
   <ul class="cat-list">
     {% for key, c in tenant_categories.items() %}
     <li><a href="/check/tenant?{{ keep_query }}&amp;cat={{ key }}"><span class="cat-emoji" aria-hidden="true">{{ c.emoji }}</span><strong>{{ c.label }}</strong><span>{{ c.hint }}</span></a></li>
@@ -177,10 +177,10 @@
 <section class="panel cta-panel" aria-labelledby="cta-h">
   <h2 id="cta-h">이 결과를 받아 두세요</h2>
   {% if storage_ok %}
-  <p>이 진단표를 정리해 카톡이나 PDF로 보내 드립니다. 현장에서 소방·전기까지 직접 확인해 드리는 진단도 무료입니다.</p>
+  <p>이 진단표를 정리해 카톡이나 PDF로 보내 드립니다. 병원 유치·개원 상담도 같은 창구에서 시작합니다. 현장에서 소방·전기까지 직접 확인해 드리는 진단은 무료입니다.</p>
   <div class="cta-row">
     <a class="btn btn-primary btn-xl" href="/diagnosis?{{ cta_query }}&amp;want=report">이 진단표 카톡/PDF로 받기</a>
-    <a class="btn btn-ghost btn-xl" href="/diagnosis?{{ cta_query }}&amp;want=visit">무료 현장 진단 신청</a>
+    <a class="btn btn-ghost btn-xl" href="/diagnosis?{{ cta_query }}&amp;want=visit">병원 유치·개원 무료 상담</a>
   </div>
   <p class="hint">건물 주소와 이 진단 요약이 신청서에 미리 적혀 있습니다. 신청만으로 계약되지 않습니다.</p>
   {% else %}
@@ -195,7 +195,7 @@
   <ul class="plain sources">
     <li>승강기: 한국승강기안전공단 승강기 설치 현황({{ loc.asof.elevators }} 기준), 승강기 검사 결과({{ loc.asof.inspections }}). 1년에 한 번 갱신되는 자료라 그 뒤의 검사는 반영되지 않았습니다.</li>
     <li>업소: 소상공인시장진흥공단 상가(상권)정보({{ loc.asof.stores }}).</li>
-    <li>지하철: 국가철도공단 역사 정보({{ loc.asof.stations }}), 서울시 지하철 호선별 역별 승하차 인원({{ loc.asof.ridership }}).</li>
+    <li>지하철: 서울교통공사 1~9호선 역사 좌표({{ loc.asof.stations }}){% if loc.asof.ridership %}, 월별 승하차 인원({{ loc.asof.ridership }}){% endif %}.</li>
     <li>임대료·공실률: 한국부동산원 상업용부동산 임대동향조사({{ loc.rent.period }}, 통계청 KOSIS).</li>
     <li>법령은 {{ r.law_checked }}에 국가법령정보센터 원문으로 확인했습니다. 과태료와 벌금은 관할 기관이 판단합니다.</li>
     <li>점수 기준은 저희가 정한 것으로 법정 기준이 아닙니다. 입력하신 주소는 결과를 보여 드리는 데만 쓰고 신청 기록에 저장하지 않습니다. 서버 접속 기록에는 조회한 주소가 일정 기간 남을 수 있습니다.</li>

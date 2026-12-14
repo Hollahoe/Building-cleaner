@@ -23,7 +23,45 @@ CATEGORIES: dict[str, dict[str, Any]] = {
                 "groups": ("cram", "language", "arts", "study")},
     "special": {"emoji": "🐾", "label": "특수근생", "hint": "동물병원·필라테스·미용",
                 "groups": ("vet", "pilates", "hair", "skin")},
+    # 틈새 공실 수익화는 주변 업종을 세지 않습니다(같은 업종 밀도로 보는 업종이 아님).
+    # 대신 모델별 세팅 항목과 확인할 것을 보여 주고, 아래 계산기로 수익을 견줍니다.
+    "niche": {"emoji": "🧩", "label": "틈새 공실 수익화", "hint": "상층부 쪼개기·지하 무인 인프라",
+              "groups": ()},
 }
+
+# 틈새 공실 수익화 모델. 금액이나 수익 배수는 보장이 아니라 '이런 구조로 계산해 본다'는 예시입니다.
+NICHE_MODELS: list[dict[str, Any]] = [
+    {"group": "상층부 공실 쪼개기(3~6층)",
+     "models": [
+         {"emoji": "🏢", "name": "무인 공유오피스",
+          "what": "한 층을 작은 사무실 여러 칸으로 나눠 월 단위로 빌려 주고, 출입·청소·비품은 무인 시스템과 위탁 운영으로 돌립니다.",
+          "setup": ["칸별 분전·인터넷 배선", "출입 카드·도어락, CCTV", "공용 회의실·탕비실", "층별 소방 감지기와 피난 안내"],
+          "check": ["입점할 층의 건물 용도(건축물대장)", "임대업 등록과 부가세 과세 여부", "무인 운영에 맞는 소방시설"]},
+         {"emoji": "💇", "name": "1인 샵인샵(공유미용실·네일)",
+          "what": "미용사·네일아티스트가 한 칸씩 들어와 각자 손님을 받는 구조입니다. 샴푸대·배수·전기를 한 번에 공사하고 칸 단위로 임대합니다.",
+          "setup": ["칸마다 급수·배수", "온수 용량과 계약전력", "환기·냄새 배출", "칸별 잠금과 공용 대기 공간"],
+          "check": ["미용업 신고는 업소마다 필요(공중위생관리법)", "위생교육·시설 기준", "배관 위치와 층 방수"]},
+         {"emoji": "🎬", "name": "촬영·크리에이터 스튜디오",
+          "what": "배경지·조명·방음 세팅을 갖춰 시간 단위로 빌려 줍니다. 촬영·라이브 방송 수요가 있는 상권에서 층 하나를 통으로 쓰기 좋습니다.",
+          "setup": ["방음·흡음 마감", "층고와 조명용 전기 용량", "장비 반입 동선", "주차·하역 공간"],
+          "check": ["방음·진동 민원 가능성", "조명·전선에 맞는 소방", "입점할 층의 건물 용도"]},
+     ]},
+    {"group": "지하·저층 무인 인프라",
+     "models": [
+         {"emoji": "📦", "name": "도심 셀프스토리지(공유창고)",
+          "what": "지하나 1층을 칸막이 창고로 나눠 월 단위로 빌려 주는 무인 운영 모델입니다. 주거 밀집지에서 수요가 있습니다.",
+          "setup": ["제습·환기", "출입 통제와 CCTV", "칸막이·방화 구획", "화물 반입 동선"],
+          "check": ["창고 용도로 쓸 수 있는지(건축물대장·구청)", "무인 운영에 맞는 소방시설", "침수·배수 위험"]},
+         {"emoji": "🖥️", "name": "소형 에지 AI·GPU 서버실",
+          "what": "소규모 추론 서버를 두는 임차인에게 전력·냉각·보안·방음까지 갖춰 빌려 주는 모델입니다. 전기 증설이 관건입니다.",
+          "setup": ["계약전력 증설(한전)", "항온항습·냉각", "무정전 전원(UPS)", "소음·진동과 출입 보안"],
+          "check": ["증설할 수 있는 전기 용량", "서버실에 맞는 소방시설", "바닥 하중과 냉각 배관"]},
+     ]},
+]
+
+# 어느 모델이든 공통으로 먼저 말하는 것: 우리는 중개하지 않습니다.
+NICHE_LINE = ("저희는 임대차 계약을 중개·알선하지 않습니다. 데이터로 입점 타당성과 시설 적합성을 살피고 "
+              "운영·관리 세팅을 돕는 컨설팅이며, 실제 임대차 계약은 제휴 공인중개사를 통해 건물주님 명의로 맺습니다.")
 
 # 사람이 타는 승강기 종류에 들어 있는 낱말(승강기 설치 현황의 '승강기종류': 승객용, 장애인용, 소방구조/장애인용,
 # 승객화물용, 병원용 …). 에스컬레이터·무빙워크·덤웨이터·휠체어리프트·자동차용·화물용은 여기에 걸리지 않습니다.
@@ -37,6 +75,8 @@ USE_LAW = {
     "special": "미용원은 제1종 근린생활시설입니다. 동물병원·동물미용실은 바닥면적 합계 300㎡ 미만이면 제1종, 그 이상이면 "
                "제2종 근린생활시설입니다. 체력단련장 같은 체육 시설은 500㎡ 미만이면 제2종 근린생활시설인데, 필라테스·요가는 "
                "별표에 이름이 따로 없어 관할 구청에 확인해야 합니다(건축법 시행령 별표 1 제3호·제4호).",
+    "niche": "공유오피스·스튜디오는 업무시설이나 근린생활시설로, 셀프스토리지는 창고시설로 쓰는 경우가 많습니다. "
+             "지금 용도와 다른 용도로 쓰려면 건축물대장의 용도와 관할 구청의 용도변경 가능 여부를 먼저 확인해야 합니다.",
 }
 ACCESS_LAW = {
     "clinic": "의원·치과의원·한의원은 면적과 관계없이, 약국(의약품 소매점)은 바닥면적 50㎡ 이상이면 편의시설 설치 대상시설입니다"
@@ -44,6 +84,8 @@ ACCESS_LAW = {
     "academy": "학원과 독서실은 편의시설 설치 대상시설입니다(장애인등편의법 시행령 별표 1).",
     "special": "미용원은 바닥면적 50㎡ 이상이면, 동물병원은 제2종 근린생활시설에 해당하면 편의시설 설치 대상시설입니다"
                "(장애인등편의법 시행령 별표 1).",
+    "niche": "공유오피스처럼 여러 사람이 드나드는 업무시설은 편의시설 설치 대상이 될 수 있습니다"
+             "(장애인등편의법 시행령 별표 1). 대상 여부는 관할 구청에서 확인해야 합니다.",
 }
 ACCESS_TAIL = " 갖춰야 할 시설의 종류와 적용 여부는 관할 구청에서 확인해야 합니다."
 HARM_LAW = ("학교교과교습학원은 유해업소와 같은 건물에 둘 수 없습니다. 연면적 1,650㎡ 이상인 건물은 같은 층 수평 20m 이내이거나 "
@@ -77,7 +119,13 @@ def market_view(data: check.CheckData, b: check.Building | None, gu: str, dong: 
     t300, t500 = (check._ints(b.raw_t300), check._ints(b.raw_t500)) if b else ([], [])
     inside = check._ints(b.raw_tin) if b and b.raw_tin else []
     view: dict[str, Any] = {"radius": bool(t500), "rows": [], "label": "", "level": "",
-                            "inside_known": bool(inside), "inside": "", "asof": data.meta.get("asof", {}).get("stores", "")}
+                            "inside_known": bool(inside), "inside": "", "asof": data.meta.get("asof", {}).get("stores", ""),
+                            "models": []}
+    if not CATEGORIES[cat]["groups"]:
+        # 틈새 공실 수익화: 업종 밀도 대신 모델별 세팅·확인 항목을 보여 줍니다.
+        view["models"] = NICHE_MODELS
+        view["inside_known"] = False
+        return view
     area: list[int] = []
     if not t500:
         level = (gu, dong) if dong and (gu, dong) in data.areas else (gu, "")
@@ -148,9 +196,29 @@ def _use_item(b: check.Building | None, cat: str) -> dict[str, str]:
     return _item("check", "건물 용도", known + " 입점할 층의 용도는 건축물대장으로 확인해야 합니다.", USE_LAW[cat])
 
 
+def _niche_items(b: check.Building | None, health: dict[str, Any]) -> list[dict[str, str]]:
+    """틈새 공실 수익화 모델에 공통으로 걸리는 시설 항목. 공개 자료로 아는 것만 확인됨으로 적습니다."""
+    items = _lift_items(b, health, "niche")
+    items.append(_use_item(b, "niche"))
+    items.append(_item("check", "계약전력·분전반", "층마다 쓰는 전기를 합쳐 계약전력에 여유가 있는지 봅니다. "
+                       "오피스 냉난방, 미용 온수·드라이어, 촬영 조명, 서버는 전기를 많이 씁니다. 증설은 한전 신청과 "
+                       "건물 수전 용량에 달려 있습니다." + ON_SITE))
+    items.append(_item("check", "급수·배수·방수", "샴푸대·세척·제습기 물이 어디로 빠지는지, 지하라면 침수 위험과 "
+                       "집수정이 있는지." + ON_SITE))
+    items.append(_item("check", "방음·진동", "촬영 음악, 미용기기, 서버 팬 소리가 위아래층에 닿는지." + ON_SITE))
+    items.append(_item("check", "무인 운영 소방", "사람이 상주하지 않는 운영이면 감지·경보·출입 통제를 어떻게 묶을지 "
+                       "소방서에 확인해야 합니다."))
+    items.append(_item("check", "주차·하역", "칸 단위 임대로 세입자 차량과 화물 반입이 늘어납니다. 주차 대수와 "
+                       "반입 시간을 미리 정해 두세요." + ON_SITE))
+    items.append(_item("check", "출입·보안", "무인 출입 기록, CCTV 보관 기간, 칸별 잠금 방식." + ON_SITE))
+    return items
+
+
 def spec_checks(data: check.CheckData, b: check.Building | None, cat: str, health: dict[str, Any],
                 fire: str, market: dict[str, Any]) -> list[dict[str, str]]:
     """개설 조건 점검표. 공개 자료로 아는 것은 ok/warn, 모르는 것은 check로 둡니다."""
+    if cat == "niche":
+        return _niche_items(b, health)
     items = _lift_items(b, health, cat)
     items.append(_use_item(b, cat))
     inside = market["inside"]
@@ -265,7 +333,9 @@ def summary_lines(result: dict[str, Any]) -> list[str]:
     if not t:
         return []
     market = t["market"]
-    if market["radius"]:
+    if market.get("models"):
+        counts = "모델 5종(공유오피스·샵인샵·스튜디오·셀프스토리지·에지 서버실) 검토"
+    elif market["radius"]:
         counts = "반경 500m " + ", ".join(f"{r['name']} {r['n500']}곳" for r in market["rows"])
     else:
         counts = f"{market['label']} " + ", ".join(f"{r['name']} {r.get('total', 0)}곳" for r in market["rows"])
@@ -298,7 +368,7 @@ def analyze(data: check.CheckData, query: str, cat: str, raw_sim: Mapping[str, A
     cap, quarterly = default_cap(data)
     result["tenant"] = {
         **{k: CATEGORIES[cat][k] for k in ("emoji", "label", "hint")},
-        "market": market, "checks": checks,
+        "market": market, "checks": checks, "niche_line": NICHE_LINE,
         "ok": sum(1 for c in checks if c["state"] == "ok"), "warn": sum(1 for c in checks if c["state"] == "warn"),
         "check": sum(1 for c in checks if c["state"] == "check"),
         "sim": simulate(raw_sim, cap), "cap_quarterly": quarterly, "rent_period": data.meta.get("rent_period", ""),
