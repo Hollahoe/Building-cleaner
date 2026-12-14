@@ -90,7 +90,12 @@ def check_copy_text(settings: Settings, result: dict[str, Any] | None) -> str:
         when = f"{days}일 남음" if days is not None and days >= 0 else "자료상 이미 지남, 검사 여부 확인 필요"
         lines.append(f"승강기 검사 만료일: {facts['expiry']:%Y-%m-%d} ({when})")
     urgent = [risk["title"] for risk in result["risks"] if risk["level"] in ("soon", "bad")]
-    lines.append("법정점검 위험: " + (" / ".join(urgent) if urgent else "만료됐거나 곪 만료되는 항목은 없음"))
+    past = facts.get("days_left") is not None and facts["days_left"] < 0
+    if urgent:
+        lines.append("법정점검 위험: " + " / ".join(urgent))
+    elif not past:
+        # 만료일이 이미 지난 건물은 위의 만료일 줄이 이미 말합니다(급한 항목 없음으로 끝내지 않음).
+        lines.append("법정점검 위험: 만료됐거나 곧 만료되는 항목은 없음")
     checks = [risk["title"] for risk in result["risks"] if risk["level"] == "check"]
     if checks:
         lines.append("확인 필요: " + ", ".join(checks))
