@@ -160,23 +160,24 @@ def test_forms_are_unchanged_when_storage_works(client):
     assert letter.status_code == 200 and 'name="phone"' in letter.text
 
 
-# ---------------------------------------------------------------- 쓰레드 유입 예시
+# ---------------------------------------------------------------- 예시 링크
 def test_example_links_sit_under_the_search_box(client):
     for path in ("/", "/check"):
         html = client.get(path).text
-        assert f'href="/check?q={EXAMPLE_QUERY}"' in html
-        assert "예시 바로 보기: 마포구 월드컵로 212" in html
         assert f'href="/check/tenant?q={EXAMPLE_QUERY}&amp;cat=clinic"' in html
-        assert "병·의원 입점 시뮬레이터 보기" in html
+        assert "예시 바로 보기: 마포구 월드컵로 212" in html
+        assert "틈새 공실 수익화" in html and "cat=niche" in html
 
 
 def test_both_examples_work_on_the_bundled_data(settings):
-    """예시 링크는 실제로 3초 진단·입점 계산기가 열려야 한다."""
+    """예시 링크는 실제로 입점 계산기와 3초 진단이 열려야 한다."""
     client = TestClient(create_app(dataclasses.replace(settings, storage_error=DOWN)))
     check_html = client.get("/check", params={"q": "월드컵로 212"}).text
     assert "건물 건강검진 점수" in check_html and "월드컵로 212" in check_html
     tenant_html = client.get("/check/tenant", params={"q": "월드컵로 212", "cat": "clinic"}).text
     assert "병·의원/약국: 주변에 얼마나 있나요" in tenant_html
+    niche_html = client.get("/check/tenant", params={"q": "종로 1", "cat": "niche"}).text
+    assert "틈새 공실 수익화" in niche_html
 
 
 def test_pages_carry_no_inline_script_or_style(client):

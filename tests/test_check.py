@@ -247,8 +247,11 @@ def test_check_page_and_home_offer_the_address_box(check_client):
     page = check_client.get("/check")
     assert page.status_code == 200
     assert '<form method="get" action="/check"' in page.text and 'name="q"' in page.text
-    assert "서초구·송파구" in page.text
-    assert '<form method="get" action="/check"' in check_client.get("/").text
+    assert "서초구" in page.text
+    # 첫 화면의 주소 칸은 병원 유치 분석(/check/tenant)으로 간다. 건강검진은 메뉴에서 들어간다.
+    home = check_client.get("/").text
+    assert '<form method="get" action="/check/tenant"' in home and 'name="q"' in home
+    assert 'href="/check"' in home
 
 
 def test_result_page_shows_three_blocks_and_both_calls_to_action(check_client):
@@ -262,7 +265,7 @@ def test_result_page_shows_three_blocks_and_both_calls_to_action(check_client):
     assert "반경 300m 안 3곳" in html and "500m 안 4곳" in html
     assert "교대역" in html and "35,900원" in html and "3.7%" in html
     assert "승강기 자체점검은 매달" in html and "별표 13" in html
-    assert "이 진단표 카톡/PDF로 받기" in html and "무료 현장 진단 신청" in html
+    assert "이 진단표 카톡/PDF로 받기" in html and "병원 유치·개원 무료 상담" in html
     assert "/diagnosis?src=check&amp;q=%EC%84%9C%EC%9A%B8" in html and "want=report" in html and "want=visit" in html
     assert "김철수" not in html
 

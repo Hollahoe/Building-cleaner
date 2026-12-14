@@ -7,20 +7,27 @@ def test_home_is_consultation_first_and_has_security_headers(client):
     res = client.get("/")
     assert res.status_code == 200
     assert "빌딩모아관리" in res.text
-    assert 'href="/diagnosis">무료 1장 진단 신청</a>' in res.text
+    assert 'href="/diagnosis">병원 유치·개원 무료 상담</a>' in res.text
     assert "공동구매" not in res.text
     assert res.headers["X-Frame-Options"] == "DENY"
     assert "script-src 'none'" in res.headers["Content-Security-Policy"]
 
 
-def test_home_leads_with_the_inspection_wedge(client):
-    """P0 쐐기: 관리·수익 진단·공간 기획 나열이 아니라 법정점검 만료일·과태료 1장 진단."""
-    html = client.get("/").text
-    assert "법정점검 만료일과 과태료 위험을 A4 1장" in html
-    assert "과태료" in html
-    assert "1장에 담기는 것" in html
-    # 수익 진단·공간 기획은 부가 항목으로만 남긴다.
-    assert "수익 진단·공간 기획 — 준비 중" in html
+def test_home_leads_with_the_tenant_pivot(client):
+    """정면 피벗: 법정점검 1장이 아니라 병원·고수익 업종 유치로 월세·건물값이 오르는지가 첫 화면이다."""
+    html = client.get("/")
+    assert "내 건물에 병원 들이면" in html.text and "월세와 건물값" in html.text
+    assert 'action="/check/tenant"' in html.text  # 주소를 넣으면 바로 병원 유치 분석으로 간다
+    assert 'action="/check"' not in html.text
+    assert "승강기·소방·전기 점검,<br>언제 끝나는지 아세요?" not in html.text
+    # 솔루션 카드: 3개 전문 업종 + 틈새 공실 수익화
+    for cat in ("clinic", "academy", "special", "niche"):
+        assert f'href="/check/tenant?cat={cat}"' in html.text
+    for words in ("병원 유치·개원 토탈 프로그램", "틈새 공실 수익화", "1.5~2배", "상층부 공실 쪼개기",
+                  "셀프스토리지", "에지 AI·GPU 서버실", "샵인샵"):
+        assert words in html.text, words
+    # 법적 안전선을 첫 화면에서 밝힌다.
+    assert "중개·알선하지 않습니다" in html.text and "제휴 공인중개사" in html.text
 
 
 def test_home_is_readable_for_seniors(client):
@@ -29,7 +36,7 @@ def test_home_is_readable_for_seniors(client):
     assert "btn-xl" in html
     assert "52.3%" in html
     assert "휴대폰이 어려우셔도 됩니다" in html
-    assert "건물 주소와 연락처만 남겨 주세요" in html
+    assert "건물 주소와 연락처만 있으면" in html
 
 
 def test_home_links_only_to_pages_that_exist(client):
@@ -53,7 +60,8 @@ def _diagnosis(client, **fields):
 
 def test_consultation_form_asks_for_address(client):
     page = client.get("/diagnosis").text
-    assert "<h1>무료 1장 진단 신청</h1>" in page
+    assert "<h1>무료 상담 신청</h1>" in page
+    assert "병원 유치·개원 토탈 프로그램" in page
     assert '1. 건물 정보' in page
     assert '<label for="district">건물 주소' in page
     assert page.index('id="district"') < page.index('id="name"'), "주소를 연락처보다 먼저 물어야 합니다"

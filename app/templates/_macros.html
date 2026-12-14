@@ -110,13 +110,14 @@
 {% endif %}
 {%- endmacro %}
 
-{# 주소를 모르고 들어온 방문자를 1초로 체험시키는 예시 링크. #}
+{# 주소를 모르고 들어온 방문자를 1초로 체험시키는 예시 링크. 병원 입점 분석 중심입니다. #}
 {% macro examples() -%}
 <div class="examples">
   <p class="examples-lead">주소가 바로 떠오르지 않아도 됩니다</p>
   <div class="chips">
-    <a class="chip" href="/check?q=%EC%9B%94%EB%93%9C%EC%BB%B5%EB%A1%9C+212">예시 바로 보기: 마포구 월드컵로 212</a>
-    <a class="chip" href="/check/tenant?q=%EC%9B%94%EB%93%9C%EC%BB%B5%EB%A1%9C+212&amp;cat=clinic">병·의원 입점 시뮬레이터 보기</a>
+    <a class="chip" href="/check/tenant?q=%EC%9B%94%EB%93%9C%EC%BB%B5%EB%A1%9C+212&amp;cat=clinic">예시 바로 보기: 마포구 월드컵로 212</a>
+    <a class="chip" href="/check/tenant?q=%ED%85%8C%ED%97%A4%EB%9E%80%EB%A1%9C+152&amp;cat=clinic">강남구 테헤란로 152 병원 유치 분석</a>
+    <a class="chip" href="/check/tenant?q=%EC%A2%85%EB%A1%9C+1&amp;cat=niche">종로 1 틈새 공실 수익화</a>
   </div>
 </div>
 {%- endmacro %}

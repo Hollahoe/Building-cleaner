@@ -2,20 +2,20 @@
 {% import "_macros.html" as m %}
 {% block content %}
 <section class="hero">
-  <p class="eyebrow">{{ s.service_area }} 꼬마빌딩 건물주님께</p>
-  <h1>승강기·소방·전기 점검,<br>언제 끝나는지 아세요?</h1>
-  <p class="lead"><strong>법정점검 만료일과 과태료 위험을 A4 1장</strong>으로 정리해 무료로 보내 드립니다. 건물 주소와 연락처만 남겨 주세요.</p>
-  <form method="get" action="/check" class="check-search hero-card" role="search">
-    <label for="q">먼저 우리 건물부터 확인해 보세요</label>
+  <p class="eyebrow">서울 꼬마빌딩 건물주님께</p>
+  <h1>내 건물에 병원 들이면,<br>월세와 건물값이 얼마나 오를까?</h1>
+  <p class="lead">주소 한 줄이면 <strong>반경 300·500m 의원·약국·학원 밀도와 입점 조건</strong>을 보고, 병원이 들어왔을 때 <strong>월세와 건물값이 얼마나 달라지는지</strong> 계산해 드립니다. 무료이고 연락처는 묻지 않습니다.</p>
+  <form method="get" action="/check/tenant" class="check-search hero-card" role="search">
+    <label for="q">우리 건물 주소를 넣어 보세요</label>
     <div class="check-row">
-      <input id="q" name="q" type="text" placeholder="건물 주소. 예: 월드컵로 212" maxlength="100" autocomplete="street-address" enterkeyhint="search" required>
-      <button class="btn btn-primary" type="submit">건강검진 하기</button>
+      <input id="q" name="q" type="text" placeholder="건물 주소. 예: 테헤란로 152" maxlength="100" autocomplete="street-address" enterkeyhint="search" required>
+      <button class="btn btn-primary" type="submit">병원 유치 분석</button>
     </div>
-    <p class="hint">주소만 넣으면 입지·상권, 건물 건강검진 점수, 법정점검 위험이 바로 나옵니다. 연락처는 묻지 않습니다. <a href="/check">자세히 보기</a></p>
+    <p class="hint">서울 25개 구 건물을 볼 수 있습니다. 주소만 넣으면 주변 경쟁 밀도, 시설 적합성, 임대수익 계산이 바로 나옵니다. <a href="/check/tenant">자세히 보기</a></p>
   </form>
   {{ m.examples() }}
   <div class="cta-row">
-    <a class="btn btn-primary btn-xl" href="/diagnosis">무료 1장 진단 신청</a>
+    <a class="btn btn-primary btn-xl" href="/diagnosis">병원 유치·개원 무료 상담</a>
   </div>
   {% if s.contact_phone or s.kakao_url %}
   <div class="cta-row">
@@ -23,29 +23,113 @@
     {% if s.kakao_url %}<a class="btn btn-ghost" href="{{ s.kakao_url }}" rel="noopener">카톡으로 문의</a>{% endif %}
   </div>
   {% endif %}
-  <p class="hint">신청은 2분이면 끝납니다. 필수는 건물 주소와 연락처뿐이고, 신청만으로 계약되지 않습니다.</p>
+  <p class="hint">상담은 2분이면 신청됩니다. 건물 주소와 연락처만 있으면 되고, 신청만으로 계약되지 않습니다.</p>
 </section>
 
-<section aria-labelledby="in-report">
-  <h2 id="in-report">1장에 담기는 것</h2>
+<section aria-labelledby="why">
+  <h2 id="why">왜 병원·전문업종인가요</h2>
   <ol class="steps">
-    <li><strong>점검 달력</strong><span>승강기 정기검사, 소방 작동·종합점검, 전기 안전관리, 저수조 청소 — 이 건물이 다음에 받아야 할 날짜를 항목별로 한 줄씩 적습니다.</span></li>
-    <li><strong>과태료 위험</strong><span>기한을 넘겼거나 넘길 위험이 있는 항목을 표시하고, 지금 해야 할 일을 순서대로 적습니다. 예를 들어 소방 자체점검 결과 보고가 늦으면 50만~200만 원, 거짓으로 보고하면 300만 원의 과태료가 나옵니다(소방시설법 시행령 별표 10).</span></li>
-    <li><strong>앞으로 3개월 할 일</strong><span>건물주님과 업체, 저희가 각각 무엇을 언제까지 하는지 체크리스트로 정리합니다.</span></li>
+    <li><strong>계약이 길다</strong><span>병·의원은 개원 시설 투자 때문에 5~10년 장기 임차가 흔합니다. 1년 단위 일반 임차보다 공실이 반복되는 일이 적습니다.</span></li>
+    <li><strong>빈 층이 오래 비는 문제를 줄인다</strong><span>일반 사무실·상가는 경기와 함께 비었다 채워지기를 반복합니다. 병원·학원처럼 시설이 붙은 임차인은 나가는 일이 적습니다.</span></li>
+    <li><strong>매각할 때 값이 달라진다</strong><span>건물값은 결국 임대수익으로 계산합니다. 월세가 오르면 같은 환원율에서도 건물값이 올라갑니다. 계산기로 직접 확인해 보세요.</span></li>
   </ol>
-  <p class="hint">왜 무료인가요? 이 1장이 저희를 알리는 가장 정확한 방법이기 때문입니다. 리포트를 받고 나서 맡기실지는 그때 정하시면 됩니다.</p>
+  <p class="hint">물론 병원이 무조건 정답은 아닙니다. 주변에 같은 과 의원이 이미 많으면 유치가 어렵고, 전기·배수·주차가 안 되면 공사비가 커집니다. 그래서 먼저 데이터로 재 보고 말씀드립니다.</p>
+</section>
+
+<section aria-labelledby="programs">
+  <h2 id="programs">어떤 임차인을 들일 수 있나요</h2>
+  <p class="hint">건물마다 맞는 업종이 다릅니다. 아래에서 골라 주소를 넣으면 그 업종 기준으로 분석해 드립니다.</p>
+  <div class="cards">
+    <a class="fact-card" href="/check/tenant?cat=clinic">
+      <p class="card-meta">1순위 · 장기 임차</p>
+      <h3>🏥 병·의원·약국 유치</h3>
+      <p>의원·치과·한의원·약국이 주변에 얼마나 있는지, 승강기·전기·배수·주차가 개원에 맞는지 봅니다.</p>
+    </a>
+    <a class="fact-card" href="/check/tenant?cat=academy">
+      <p class="card-meta">2순위 · 넓은 면적</p>
+      <h3>🎓 전문학원·스터디카페</h3>
+      <p>입시·외국어·예능 학원과 독서실. 층 전체를 쓰는 임차인이라 공실을 한 번에 채우기 좋습니다.</p>
+    </a>
+    <a class="fact-card" href="/check/tenant?cat=special">
+      <p class="card-meta">3순위 · 틈새 수요</p>
+      <h3>🐾 24시 동물병원·특수근생</h3>
+      <p>동물병원, 필라테스, 미용. 심야 운영과 주차 조건이 맞으면 일반 임차보다 임대료가 높습니다.</p>
+    </a>
+    <a class="fact-card" href="/check/tenant?cat=niche">
+      <p class="card-meta">틈새 · 층별 전략</p>
+      <h3>🏢 상층부 공실 쪼개기</h3>
+      <p>3~6층을 무인 공유오피스, 1인 샵인샵, 촬영·크리에이터 스튜디오로 나눠 임대합니다.</p>
+    </a>
+    <a class="fact-card" href="/check/tenant?cat=niche">
+      <p class="card-meta">틈새 · 지하·저층</p>
+      <h3>📦 지하·저층 무인 인프라</h3>
+      <p>도심 셀프스토리지와 소형 에지 AI·GPU 서버실. 전력·항온항습·보안·방음 세팅이 관건입니다.</p>
+    </a>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="niche">
+  <h2 id="niche">틈새 공실 수익화 — 병원이 안 맞는 층은 이렇게 씁니다</h2>
+  <p>병원은 1~2층과 승강기, 주차가 필요합니다. 그 조건이 안 되는 <strong>3~6층과 지하</strong>는 비워 두는 대신 쪼개서 쓰는 쪽이 낫습니다. 같은 층에서 기존 월세의 <strong>1.5~2배</strong>를 노리는 구조이고, 실제 배수는 입지와 공사비에 따라 다릅니다. 보장이 아니라 계산해 보는 목표치입니다.</p>
+  <div class="cards">
+    <div class="fact-card">
+      <p class="card-meta">상층부 공실 쪼개기(3~6층)</p>
+      <h3>무인 공유오피스 · 1인 샵인샵 · 촬영 스튜디오</h3>
+      <ul class="plain">
+        <li><strong>무인 공유오피스</strong> — 한 층을 작은 칸으로 나눠 월 단위 임대, 출입·청소·비품은 무인 운영</li>
+        <li><strong>1인 샵인샵(공유미용실·네일)</strong> — 칸마다 배수·온수·전기를 넣고 미용사가 각자 영업</li>
+        <li><strong>촬영·크리에이터 스튜디오</strong> — 방음·조명·배경지 세팅 후 시간 단위 임대</li>
+      </ul>
+      <p class="hint">세팅과 위탁 운영까지 묶어서 맡길 수 있습니다.</p>
+    </div>
+    <div class="fact-card">
+      <p class="card-meta">지하·저층 무인 인프라</p>
+      <h3>셀프스토리지 · 소형 에지 AI·GPU 서버실</h3>
+      <ul class="plain">
+        <li><strong>도심 셀프스토리지(공유창고)</strong> — 지하·1층을 칸막이 창고로, 출입 통제와 제습·환기 세팅</li>
+        <li><strong>소형 에지 AI·GPU 서버실</strong> — 계약전력 증설, 항온항습, 무정전 전원, 보안·방음까지 세팅</li>
+      </ul>
+      <p class="hint">용도변경과 전기 증설이 되는지부터 확인해야 합니다.</p>
+    </div>
+  </div>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="/check/tenant?cat=niche">틈새 수익화 계산해 보기</a>
+  </div>
+</section>
+
+<section aria-labelledby="total">
+  <h2 id="total">병원 유치·개원 토탈 프로그램</h2>
+  <p class="hint">건물주와 개원 준비 의사, 양쪽 모두 같은 창구에서 시작합니다.</p>
+  <ol class="steps">
+    <li><strong>건물주 — 빈 층을 병원 장기 임차로</strong><span>주변 의원 밀도와 상권을 데이터로 확인하고, 공실·일반 근생을 병·의원 장기 임차(5~10년)로 바꾸는 조건과 공사 범위를 정리합니다. 임대수익과 매각가치가 어떻게 달라지는지 계산해 드립니다.</span></li>
+    <li><strong>개원 준비 의사 — 개원 자리 검토</strong><span>경쟁 의원 밀도, 유동 수요, 층·면적, 전기승압·배수·주차·용도변경까지 한 번에 봅니다. 개원 뒤 정기관리(승강기·소방·전기·청소) 세팅도 이어서 맡길 수 있습니다.</span></li>
+    <li><strong>시설 적합성 확인 — 공개 자료 + 현장</strong><span>승강기 검사 이력, 층별 전기·급배수, 주차 대수처럼 공개 자료로 알 수 없는 것은 현장에서 확인해 A4 1장으로 정리합니다.</span></li>
+  </ol>
+  <div class="cta-row">
+    <a class="btn btn-primary btn-xl" href="/diagnosis">무료 상담 신청</a>
+  </div>
+  <p class="hint">저희는 임대차 계약을 중개·알선하지 않습니다. 데이터 기반 입점 타당성·시설 적합성 컨설팅과 관리 세팅을 하고, 실제 임대차 계약은 제휴 공인중개사와 함께 건물주님 명의로 맺습니다.</p>
 </section>
 
 <section aria-labelledby="how">
   <h2 id="how">이렇게 진행돼요</h2>
   <ol class="steps">
-    <li><strong>건물 주소와 연락처 남기기</strong><span>2분이면 끝납니다. 이름, 전화번호, 건물 주소만 필수입니다.</span></li>
-    <li><strong>전화로 몇 가지만 확인</strong><span>승강기 유무와 사용승인 연도처럼, 점검 날짜를 계산하는 데 필요한 것만 여쭙습니다. 모르시면 저희가 주소로 확인합니다.</span></li>
-    <li><strong>1장 리포트 받기</strong><span>카톡·문자·우편 중 편하신 방법으로 보내 드립니다. 비용은 없습니다.</span></li>
+    <li><strong>주소 넣고 바로 보기</strong><span>주변 업종 밀도, 입점 조건, 임대수익 계산이 바로 나옵니다. 연락처는 묻지 않습니다.</span></li>
+    <li><strong>무료 상담 신청</strong><span>주소와 원하는 업종이 신청서에 미리 적혀 있습니다. 필요한 것만 확인해서 전화드립니다.</span></li>
+    <li><strong>현장 확인과 정리</strong><span>전기·배수·주차·용도처럼 공개 자료에 없는 것을 현장에서 보고, 유치 조건과 공사 범위를 A4 1장으로 정리해 드립니다.</span></li>
+    <li><strong>계약과 세팅</strong><span>임대차는 제휴 공인중개사를 통해 맺고, 개원·입점 뒤 정기관리까지 이어서 맡길 수 있습니다.</span></li>
   </ol>
 </section>
 
-<section class="panel" aria-labelledby="senior">
+<section class="panel" aria-labelledby="check">
+  <h2 id="check">개원 전 건물 상태도 함께 봅니다</h2>
+  <p>병원이 들어가려면 승강기 검사, 소방, 전기, 저수조 같은 법정점검이 먼저 정리돼 있어야 합니다. 건물 건강검진은 그 상태를 확인하는 화면입니다. 병원 유치 분석과 같은 자료를 쓰고, 따로 신청할 필요 없이 한 번에 볼 수 있습니다.</p>
+  <div class="cta-row">
+    <a class="btn btn-ghost" href="/check">건물 건강검진 보기</a>
+  </div>
+</section>
+
+<section aria-labelledby="senior">
   <h2 id="senior">휴대폰이 어려우셔도 됩니다</h2>
   <p>서울에서 비주거용 건물을 임대하는 사업자 대표의 52.3%가 60세 이상입니다(전국사업체조사 2024). 그래서 글씨와 버튼을 크게 만들었지만, 그것보다 쉬운 방법이 하나 더 있습니다. <strong>전화 한 통</strong>이면 저희가 받아 적습니다.</p>
   {% if s.contact_phone %}
@@ -53,64 +137,62 @@
   {% endif %}
   <p class="hint">
     {%- if s.contact_phone %}전화가 어려우시면 문자로 성함과 건물 주소만 보내 주셔도 됩니다.
-    {%- else %}신청서에 연락처를 남겨 주시면 저희가 먼저 전화드립니다.{% endif -%}
+    {%- else %}상담 신청에 연락처를 남겨 주시면 저희가 먼저 전화드립니다.{% endif -%}
   </p>
-</section>
-
-<section aria-labelledby="levels">
-  <h2 id="levels">진단 뒤에 맡기실 수 있는 일</h2>
-  <p class="hint">진단을 받으셨다고 맡기셔야 하는 것은 아닙니다. 필요하실 때 하나씩 고르시면 됩니다.</p>
-  <ol class="steps">
-    <li><strong>점검관리 — 지금 하는 일</strong><span>법정 점검 일정 관리, 점검하는 날 현장 입회, 지적사항 처리, 기록 보관. 정해진 월 요금으로 받습니다.</span></li>
-    <li><strong>종합관리 — 함께 하실 수 있는 일</strong><span>점검관리에 순회 점검, 청소, 관리비 정산을 더합니다. 건물 상황을 보고 견적을 드립니다.</span></li>
-    <li><strong>수익 진단·공간 기획 — 준비 중</strong><span>주변 상권에 맞는 업종 제안, 건물의 주제를 함께 잡는 일은 아직 준비 중입니다. 먼저 법정 점검부터 챙기겠습니다.</span></li>
-  </ol>
 </section>
 
 <section aria-labelledby="fee" class="panel">
   <h2 id="fee">비용</h2>
   <p class="big">{{ s.fee_text }}</p>
-  <p class="hint">1장 진단은 무료입니다. 관리 요금과 조건은 계약 전에 서면으로 안내해 드립니다.</p>
+  <p class="hint">주소 조회와 임대수익 계산은 무료입니다. 유치·개원 컨설팅과 세팅 비용은 범위를 정한 뒤 서면으로 안내해 드립니다.</p>
 </section>
 
 <section aria-labelledby="not-do">
   <h2 id="not-do">저희가 하지 않는 일</h2>
   <ul class="plain">
+    <li>임대차 중개·알선. 계약은 제휴 공인중개사를 통해 건물주님 명의로 맺습니다.</li>
     <li>보험 상품 추천이나 가입 권유.</li>
     <li>세무·법률 상담. 필요하시면 전문가께 직접 문의하시도록 안내해 드립니다.</li>
-    <li>임대차 중개. 세입자 모집은 공인중개사 영역입니다.</li>
     <li>건물주님 돈을 맡아 두는 일. 관리비는 건물주님이 직접 걷으십니다.</li>
     <li>업체로부터 건물주님 모르게 받는 돈. 받는 대가가 있다면 미리 알려 드립니다.</li>
   </ul>
 </section>
 
 <section aria-labelledby="partner-h" class="panel">
-  <h2 id="partner-h">점검·청소·수리 업체이신가요?</h2>
-  <p>{{ s.service_area }}에서 함께 일할 협력 업체를 찾고 있습니다. 업체 정보를 남겨 주시면 확인한 뒤 연락드립니다.</p>
+  <h2 id="partner-h">점검·청소·수리·인테리어 업체이신가요?</h2>
+  <p>서울에서 함께 일할 협력 업체를 찾고 있습니다. 업체 정보를 남겨 주시면 확인한 뒤 연락드립니다.</p>
   <a class="btn btn-ghost" href="/partners">협력 업체 등록</a>
 </section>
 
 <section aria-labelledby="faq">
   <h2 id="faq">자주 묻는 질문</h2>
   <details>
-    <summary>진단을 받으면 꼭 맡겨야 하나요?</summary>
-    <p>아닙니다. 1장 리포트는 무료이고, 맡기실지는 리포트를 보신 뒤에 정하시면 됩니다. 신청만으로 계약이 되지 않습니다.</p>
+    <summary>병원이 꼭 들어와야 하나요?</summary>
+    <p>아닙니다. 병원은 조건이 맞을 때 가장 좋은 선택지 중 하나일 뿐입니다. 주변에 같은 과가 이미 많거나 시설이 안 맞으면 학원·동물병원, 또는 상층부 쪼개기·지하 무인 인프라 쪽이 나을 수 있습니다. 데이터로 견줘 보시고 정하시면 됩니다.</p>
   </details>
   <details>
-    <summary>무엇을 준비해야 하나요?</summary>
-    <p>건물 주소와 연락받으실 전화번호만 있으면 됩니다. 사용승인 연도나 승강기 설치 연도는 모르셔도 저희가 주소로 확인합니다.</p>
+    <summary>임대차 계약도 맡아 주시나요?</summary>
+    <p>중개·알선은 하지 않습니다. 저희는 입점 타당성과 시설 적합성을 확인하고 조건을 정리해 드리며, 실제 계약은 제휴 공인중개사와 건물주님 명의로 맺습니다.</p>
   </details>
   <details>
-    <summary>업체 계약은 누구 이름으로 하나요?</summary>
-    <p>건물주님 명의로 업체와 직접 계약하십니다. 저희는 그 계약의 당사자가 아니고, 업체를 고르고 점검 일정과 기록을 챙깁니다.</p>
+    <summary>개원하려는 의사인데 이용할 수 있나요?</summary>
+    <p>됩니다. 자리 후보 주소를 넣으면 경쟁 의원 밀도와 입점 조건을 볼 수 있고, 개원 뒤 정기관리까지 상담받을 수 있습니다.</p>
   </details>
   <details>
-    <summary>어느 지역에서 하나요?</summary>
-    <p>지금은 {{ s.service_area }}에 집중하고 있습니다. 다른 지역도 신청을 남겨 주시면 가능해질 때 연락드립니다.</p>
+    <summary>비용은 얼마인가요?</summary>
+    <p>주소 조회와 임대수익 계산, 무료 상담까지는 비용이 없습니다. 현장 확인과 세팅을 맡기실 때만 범위와 조건을 서면으로 안내해 드립니다.</p>
+  </details>
+  <details>
+    <summary>어느 지역까지 되나요?</summary>
+    <p>지금은 서울 25개 구의 꼬마빌딩을 볼 수 있습니다. 서울 밖(경기·인천)은 아직 자료가 없어, 신청을 남겨 주시면 가능해질 때 연락드립니다.</p>
+  </details>
+  <details>
+    <summary>숫자는 무엇으로 계산하나요?</summary>
+    <p>주변 업소는 소상공인시장진흥공단 상가(상권)정보, 승강기는 한국승강기안전공단 자료, 임대료는 한국부동산원 상업용부동산 임대동향조사를 씁니다. 임대수익 계산은 건물주님이 넣은 숫자로만 합니다. 저희가 임대료를 지어내지 않습니다.</p>
   </details>
   <details>
     <summary>제 정보는 어디에 쓰이나요?</summary>
-    <p>진단과 결과 안내 연락에만 씁니다. 다른 곳에 넘기지 않습니다. 자세한 내용은 <a href="/privacy">개인정보처리방침</a>에 있습니다.</p>
+    <p>상담과 결과 안내에만 씁니다. 다른 곳에 넘기지 않습니다. 자세한 내용은 <a href="/privacy">개인정보처리방침</a>에 있습니다.</p>
   </details>
 </section>
 {% endblock %}
