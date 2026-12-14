@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import mimetypes
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,21 @@ from .security import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent
+
+# 윈도우·일부 파이썬에는 woff2 형식이 등록돼 있지 않아 글꼴이 text/plain으로 나갑니다.
+# 브라우저가 글꼴로 받아들이도록 형식을 알려 줍니다.
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("font/woff", ".woff")
+
+
+class StaticFilesWithFontCache(StaticFiles):
+    """정적 파일. 글꼴은 한 번 받으면 오래 두고 씁니다(파일 이름이 바뀌면 새로 받습니다)."""
+
+    async def get_response(self, path: str, scope):  # type: ignore[override]
+        response = await super().get_response(path, scope)
+        if path.replace("\\", "/").startswith("fonts/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 
 class StorageUnavailable(RuntimeError):
@@ -211,7 +227,7 @@ def _failure_app(exc: BaseException) -> FastAPI:
         settings = Settings()
 
     try:
-        app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+        app.mount("/static", StaticFilesWithFontCache(directory=BASE_DIR / "static"), name="static")
         templates = Jinja2Templates(directory=BASE_DIR / "templates")
     except Exception:  # noqa: BLE001 - 템플릿까지 없으면 글자만이라도 보여 줍니다.
         templates = None
@@ -271,7 +287,7 @@ def _create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.repo = repo
     app.state.storage_error = storage_error
-    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    app.mount("/static", StaticFilesWithFontCache(directory=BASE_DIR / "static"), name="static")
 
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
     templates.env.filters["won"] = won
