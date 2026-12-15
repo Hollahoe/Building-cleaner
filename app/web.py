@@ -237,7 +237,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 def _failure_app(exc: BaseException) -> FastAPI:
     reason = describe_storage_error(exc)
-    app = FastAPI(title="빌딩모아관리", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="빌딩매치", docs_url=None, redoc_url=None, openapi_url=None)
 
     try:
         settings = load_settings()

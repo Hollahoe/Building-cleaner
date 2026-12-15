@@ -12,8 +12,10 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Settings:
-    brand_name: str = "빌딩모아관리"
-    service_area: str = "마포구"
+    # 2026-12-15 '빌딩모아관리'에서 '빌딩매치'로 이름을 바꿨습니다(영문 BuildingMatch).
+    brand_name: str = "빌딩매치"
+    brand_name_en: str = "BuildingMatch"
+    service_area: str = "서울"
     contact_phone: str = ""
     contact_email: str = ""
     kakao_url: str = ""
@@ -30,6 +32,17 @@ class Settings:
     storage_error: str = ""
     # 건물 자가진단(/check)이 읽는 자료 폴더. 비어 있으면 앱에 들어 있는 app/checkdata 를 씁니다.
     check_data_dir: str = ""
+
+
+# 예전 이름. 호스팅 환경 변수에 옛 이름이 남아 있어도 화면에는 새 이름이 나오게 바꿔 씁니다.
+LEGACY_BRAND_NAMES = {"빌딩모아관리": "빌딩매치", "빌딩모아": "빌딩매치"}
+
+
+def _brand_name(default: str) -> str:
+    raw = os.getenv("BRAND_NAME", "").strip()
+    if not raw:
+        return default
+    return LEGACY_BRAND_NAMES.get(raw, raw)
 
 
 DATABASE_URL_MISSING = (
@@ -52,7 +65,8 @@ def load_settings() -> Settings:
     # (시작을 포기하면 첫 화면·개인정보·이용 안내까지 모두 500이 됩니다.)
     missing_db_url = bool(os.getenv("VERCEL")) and not os.getenv("DATABASE_URL", "").strip()
     return Settings(
-        brand_name=os.getenv("BRAND_NAME", d.brand_name),
+        brand_name=_brand_name(d.brand_name),
+        brand_name_en=os.getenv("BRAND_NAME_EN", d.brand_name_en).strip() or d.brand_name_en,
         service_area=os.getenv("SERVICE_AREA", d.service_area),
         contact_phone=os.getenv("CONTACT_PHONE", d.contact_phone),
         contact_email=os.getenv("CONTACT_EMAIL", d.contact_email),

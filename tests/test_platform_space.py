@@ -77,5 +77,15 @@ def test_env_settings_parsing(monkeypatch):
     monkeypatch.setenv("SERVICE_AREA", "서대문구")
     s = load_settings()
     assert s.service_area == "서대문구"
-    assert s.brand_name == "빌딩모아관리"
+    assert s.brand_name == "빌딩매치"
     assert "월 요금" in s.fee_text
+
+
+def test_legacy_brand_env_is_mapped_to_new_name(monkeypatch):
+    """호스팅 환경 변수에 옛 이름이 남아 있어도 화면에는 '빌딩매치'가 나온다(2026-12-15 개명)."""
+    monkeypatch.setenv("BRAND_NAME", "빌딩모아관리")
+    assert load_settings().brand_name == "빌딩매치"
+    monkeypatch.setenv("BRAND_NAME", "빌딩매치")
+    assert load_settings().brand_name == "빌딩매치"
+    monkeypatch.setenv("BRAND_NAME", "우리빌딩")
+    assert load_settings().brand_name == "우리빌딩"  # 다른 이름은 그대로 존중
