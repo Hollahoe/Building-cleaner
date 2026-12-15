@@ -46,7 +46,7 @@ def test_check_result_keeps_a_copyable_summary_instead_of_a_dead_end(settings, d
     assert "/diagnosis?src=check" not in html  # 저장 못 할 신청서로 보내지 않는다
 
     text = copy_area(html)
-    assert text.startswith("[빌딩모아관리] 건물 진단 요약")
+    assert text.startswith("[빌딩매치] 건물 진단 요약")
     assert "건물 주소: 서울 서초구 가나로 10 (서초동)" in text
     assert "건강검진 점수: 100점 · A등급(양호)" in text
     assert "승강기 검사 만료일:" in text
@@ -102,7 +102,7 @@ def test_tenant_result_keeps_a_copyable_summary(settings, tenant_dir):
 
     assert "지금은 온라인 신청을 받을 수 없습니다" in html and "/diagnosis?" not in html
     text = copy_area(html)
-    assert text.startswith("[빌딩모아관리] 입점 분석 요약")
+    assert text.startswith("[빌딩매치] 입점 분석 요약")
     assert "건물 주소: 서울 서초구 가나로 10 (서초동)" in text
     assert "[입점 분석] 병·의원/약국" in text and "[임차 이득 계산]" in text
     assert "인허가 판정이 아닙니다" in text

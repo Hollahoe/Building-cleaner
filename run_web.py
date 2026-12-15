@@ -46,7 +46,7 @@ def load_env_file(path: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="빌딩모아관리 웹 창구를 이 컴퓨터에서 실행합니다.")
+    parser = argparse.ArgumentParser(description="빌딩매치 웹 창구를 이 컴퓨터에서 실행합니다.")
     parser.add_argument("--host", default="127.0.0.1", help="기본 127.0.0.1 (이 컴퓨터에서만 접속)")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--reload", action="store_true", help="코드를 고치면 자동으로 다시 시작")

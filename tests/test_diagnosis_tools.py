@@ -96,7 +96,7 @@ def test_sheet_states_dates_as_public_data_and_cites_the_law(tmp_path):
 def test_overdue_by_data_is_worded_as_data_not_as_a_violation(tmp_path):
     building = maker.building_view(maker.load_buildings(write_targets(tmp_path))[0], date(2027, 1, 5), "https://x.test")
     assert building["days_left"] < 0
-    reply = maker.kakao_reply(building, "빌딩모아관리", "")
+    reply = maker.kakao_reply(building, "빌딩매치", "")
     assert "이미 검사를 받으셨다면 해결된 항목" in reply and "위반" not in reply
 
 

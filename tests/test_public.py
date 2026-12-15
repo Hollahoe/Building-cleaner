@@ -6,11 +6,32 @@ from .conftest import VALID_PERSON, csrf_from
 def test_home_is_consultation_first_and_has_security_headers(client):
     res = client.get("/")
     assert res.status_code == 200
-    assert "빌딩모아관리" in res.text
+    assert "빌딩매치" in res.text
     assert 'href="/diagnosis">병원 유치·개원 무료 상담</a>' in res.text
     assert "공동구매" not in res.text
     assert res.headers["X-Frame-Options"] == "DENY"
     assert "script-src 'none'" in res.headers["Content-Security-Policy"]
+
+
+def test_brand_is_buildingmatch_with_english_name(client):
+    """2026-12-15 '빌딩모아관리'에서 '빌딩매치(BuildingMatch)'로 이름을 바꿨다."""
+    html = client.get("/").text
+    assert "빌딩매치" in html
+    assert "빌딩모아관리" not in html
+    assert 'og:site_name" content="빌딩매치 BuildingMatch"' in html
+    assert "<title>빌딩매치 · " in html
+    assert "공동구매" not in html
+
+
+def test_home_states_the_reverse_matching_moat(client):
+    """해자: 건물 스펙으로 병원·학원·틈새 임차인을 역으로 매칭한다는 점이 첫 화면에 보인다."""
+    html = client.get("/").text
+    assert "빌딩매치는 건물주 편에 섭니다" in html
+    assert "역으로 찾는" in html
+    assert "3~7층 꼬마빌딩" in html
+    tenant = client.get("/check/tenant").text
+    assert "역으로 찾아" in tenant
+    assert "역매칭" in tenant
 
 
 def test_home_leads_with_the_tenant_pivot(client):

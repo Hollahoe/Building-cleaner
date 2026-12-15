@@ -29,7 +29,7 @@ def test_pages_render_when_database_url_is_missing(tmp_path):
     for path in ALWAYS_ON:
         res = client.get(path)
         assert res.status_code == 200, path
-        assert "빌딩모아관리" in res.text
+        assert "빌딩매치" in res.text
 
     for path in NEEDS_STORAGE:
         res = client.get(path)
@@ -133,7 +133,7 @@ def test_last_resort_app_still_serves_pages_when_startup_fails():
     client = TestClient(_failure_app(RuntimeError("DATABASE_URL 없음")))
     root = client.get("/")
     assert root.status_code == 503
-    assert "빌딩모아관리" in root.text  # 안내문이 아니라 진짜 첫 화면
+    assert "빌딩매치" in root.text  # 안내문이 아니라 진짜 첫 화면
     assert client.get("/privacy").status_code == 503
     assert client.get("/static/style.css").status_code == 200
     assert client.get("/healthz").status_code == 503
